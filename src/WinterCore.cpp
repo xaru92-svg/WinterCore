@@ -75,8 +75,9 @@ namespace {
  }
  void SetMenuCursorVisible(bool visible){
   if(visible){
-   // GTA may hide the OS cursor again during its own frame; counteract that while the GUI is open.
-   int count=ShowCursor(TRUE);
+   // Query and restore the cursor counter first, so repeated frames do not accumulate show-count.
+   int count=ShowCursor(FALSE)+1;
+   ShowCursor(TRUE);
    for(int i=0;count<0&&i<16;++i)count=ShowCursor(TRUE);
    g_cursorVisible=true;
    SetCursor(LoadCursor(nullptr,IDC_ARROW));
