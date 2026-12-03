@@ -329,7 +329,7 @@ namespace {
   const float row0=py+70.0f,row1=py+106.0f,row2=py+142.0f;
   const float depthY=py+178.0f,rateY=py+224.0f;
   const float tracksY=py+270.0f,blueY=py+306.0f,clearY=py+342.0f,closeY=py+378.0f;
-  const float sliderX=px+218.0f,sliderW=188.0f;
+  const float sliderX=px+190.0f,sliderW=145.0f;
   if(mousePressed){
    if(over(rowX,row0,rowW,31.0f)){g_enabled=!g_enabled;changed=true;}
    else if(over(rowX,row1,rowW,31.0f)){
