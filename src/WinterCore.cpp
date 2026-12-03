@@ -12,6 +12,7 @@
 #include "SnowField.h"
 #include "SnowWeather.h"
 #include "RuntimeConfig.h"
+#include "Logger.h"
 
 namespace {
  using namespace wintercore;
@@ -54,16 +55,27 @@ namespace {
  }
  void Initialize(){
   if(g_initialized)return;
-  g_initialized=true;
   const std::string path=ConfigPath();
-  if(!LoadConfig(path,g_config))SaveDefaultConfig(path);
+  std::string dir=path;
+  const auto slash=dir.find_last_of("\\/");
+  if(slash!=std::string::npos)dir.resize(slash+1);else dir.clear();
+  LogInit(dir);
+  LogWrite(LogLevel::Info,"startup","WinterCore initialization started");
+  if(!LoadConfig(path,g_config)){
+   LogWrite(LogLevel::Warning,"config","WinterCore.ini not found or unreadable; writing defaults");
+   if(!SaveDefaultConfig(path))LogWrite(LogLevel::Error,"config","Failed to create WinterCore.ini");
+  }
+  LogWrite(LogLevel::Info,"config","Configuration loaded");
+  g_initialized=true;
   g_snow.reset(new SnowField(g_config.snow));
+  LogWrite(LogLevel::Info,"snowfield","Snow field allocated");
   g_weather.SetLevel(g_config.snowfall);
   g_enabled=g_config.enabled;
   g_savedAmbientBlue=CTimeCycle::m_BrightnessAddedToAmbientBlue;
   g_savedAmbientGreen=CTimeCycle::m_BrightnessAddedToAmbientGreen;
   g_savedAmbientRed=CTimeCycle::m_BrightnessAddedToAmbientRed;
   g_timecycleSaved=true;
+  LogWrite(LogLevel::Info,"startup","Initialization complete");
  }
  void ApplyWinterTimecycle(){
   if(!g_timecycleSaved)return;
@@ -149,7 +161,8 @@ namespace {
    if(configChanged){
     g_snow->SetConfig(g_config.snow);
     g_config.enabled=g_enabled;
-    SaveConfig(ConfigPath(),g_config);
+    if(!SaveConfig(ConfigPath(),g_config))LogWrite(LogLevel::Error,"config","Failed to save WinterCore.ini");
+    else LogWrite(LogLevel::Info,"config","Settings saved");
    }
   }else{
    g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=g_leftWasDown=g_rightWasDown=false;
@@ -189,3 +202,13 @@ namespace {
   g_weather.SetLevel(g_config.snowfall);
   g_weather.Update(dt,{anchor.x,anchor.y,anchor.z});
  }
+
+namespace {
+ struct WinterCoreEvents {
+  WinterCoreEvents() {
+   plugin::Events::gameProcessEvent += OnGameProcess;
+   plugin::Events::drawingEvent += OnDraw;
+   wintercore::LogWrite(wintercore::LogLevel::Info,"events","Game-process and drawing callbacks registered");
+  }
+ } g_winterCoreEvents;
+}
