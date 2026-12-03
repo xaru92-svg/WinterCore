@@ -75,15 +75,14 @@ namespace {
  }
  void SetMenuCursorVisible(bool visible){
   if(visible){
-   if(!g_cursorVisible){
-    int count=ShowCursor(TRUE);
-    for(int i=0;count<0&&i<16;++i)count=ShowCursor(TRUE);
-    g_cursorVisible=true;
-   }
+   // GTA may hide the OS cursor again during its own frame; counteract that while the GUI is open.
+   int count=ShowCursor(TRUE);
+   for(int i=0;count<0&&i<16;++i)count=ShowCursor(TRUE);
+   g_cursorVisible=true;
    SetCursor(LoadCursor(nullptr,IDC_ARROW));
   }else if(g_cursorVisible){
    int count=ShowCursor(FALSE);
-   for(int i=0;count>=0&&i<16;++i)count=ShowCursor(FALSE);
+   for(int i=0;count>=0&&i<256;++i)count=ShowCursor(FALSE);
    g_cursorVisible=false;
   }
  }
