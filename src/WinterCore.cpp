@@ -131,6 +131,7 @@ namespace {
   if(!g_snow)return;
   if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   if(g_menuOpen){
+   bool configChanged=false;
    if(KeyPressed(VK_UP,g_upWasDown))g_menuSelected=(g_menuSelected+4)%5;
    if(KeyPressed(VK_DOWN,g_downWasDown))g_menuSelected=(g_menuSelected+1)%5;
    if(KeyPressed(VK_ESCAPE,g_escWasDown))g_menuOpen=false;
@@ -139,12 +140,15 @@ namespace {
     else if(g_menuSelected==1)g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
     else if(g_menuSelected==2)g_config.blueWinter=!g_config.blueWinter;
     else if(g_menuSelected==3)g_config.tracks=!g_config.tracks;
+    configChanged=true;
    }
-   if(KeyPressed(VK_LEFT,g_leftWasDown)&&g_menuSelected==4)g_config.snow.maxDepth=std::max(0.0f,g_config.snow.maxDepth-0.01f);
-   if(KeyPressed(VK_RIGHT,g_rightWasDown)&&g_menuSelected==4)g_config.snow.maxDepth=std::min(0.35f,g_config.snow.maxDepth+0.01f);
-   g_snow->SetConfig(g_config.snow);
-   g_config.enabled=g_enabled;
-   SaveConfig(ConfigPath(),g_config);
+   if(KeyPressed(VK_LEFT,g_leftWasDown)&&g_menuSelected==4){g_config.snow.maxDepth=std::max(0.0f,g_config.snow.maxDepth-0.01f);configChanged=true;}
+   if(KeyPressed(VK_RIGHT,g_rightWasDown)&&g_menuSelected==4){g_config.snow.maxDepth=std::min(0.35f,g_config.snow.maxDepth+0.01f);configChanged=true;}
+   if(configChanged){
+    g_snow->SetConfig(g_config.snow);
+    g_config.enabled=g_enabled;
+    SaveConfig(ConfigPath(),g_config);
+   }
   }else{
    g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=g_leftWasDown=g_rightWasDown=false;
   }
