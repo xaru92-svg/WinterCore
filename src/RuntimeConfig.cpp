@@ -61,7 +61,7 @@ bool LoadConfig(const std::string&path,RuntimeConfig&c){
 }
 bool SaveDefaultConfig(const std::string&path){
  std::ofstream o(path);if(!o)return false;
- o<<"[General]\nEnabled=1\nSnowDepth=0.12\nCellSize=0.50\nRecoveryPerSecond=0.0015\nMaxCells=30000\n\n"
+ o<<"[General]\nEnabled=1\nSnowDepth=0.14\nCellSize=0.50\nRecoveryPerSecond=0.00012\nAccumulationEnabled=1\nAccumulationPerSecond=0.00055\nMaxCells=60000\n\n"
   <<"[Tracks]\nPlayerRadius=0.24\nVehicleRadius=0.58\nPlayerCompression=0.035\nVehicleCompression=0.075\nTrackLifetimeSeconds=240\n\n"
   <<"[Weather]\nSnowfall=1\nBlueWinter=1\n\n[Controls]\nToggleMenuKey=0x7B\n";
  return bool(o);
@@ -71,6 +71,7 @@ bool SaveConfig(const std::string&path,const RuntimeConfig&c){
  std::ofstream o(path);if(!o)return false;
  o<<"[General]\nEnabled="<<(c.enabled?1:0)<<"\nSnowDepth="<<c.snow.maxDepth
   <<"\nCellSize="<<c.snow.cellSize<<"\nRecoveryPerSecond="<<c.snow.recoveryPerSecond
+  <<"\nAccumulationEnabled="<<(c.snow.accumulationEnabled?1:0)<<"\nAccumulationPerSecond="<<c.snow.accumulationPerSecond
   <<"\nMaxCells="<<c.snow.maxCells<<"\n\n[Tracks]\nPlayerRadius="<<c.snow.playerRadius
   <<"\nVehicleRadius="<<c.snow.vehicleRadius<<"\nPlayerCompression="<<c.snow.playerCompression
   <<"\nVehicleCompression="<<c.snow.vehicleCompression<<"\nTrackLifetimeSeconds="<<c.snow.trackLifetimeSeconds
