@@ -56,3 +56,5 @@ public:
    }
   }
  }
+};
+} // namespace wintercore
