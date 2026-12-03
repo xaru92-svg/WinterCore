@@ -24,7 +24,9 @@ namespace {
  float g_playerCarry=0.0f,g_vehicleCarry=0.0f;
  bool g_menuKeyWasDown=false,g_upWasDown=false,g_downWasDown=false,g_enterWasDown=false,g_escWasDown=false;
  float g_savedAmbientBlue=0.0f,g_savedAmbientGreen=0.0f,g_savedAmbientRed=0.0f;
- bool g_timecycleSaved=false;\n int g_menuSelected=0;
+ bool g_timecycleSaved=false;
+ int g_menuSelected=0;
+ bool g_leftWasDown=false,g_rightWasDown=false;
 
  struct Flake { float x,y,speed,size,phase; };
  Flake g_flakes[180]{};
