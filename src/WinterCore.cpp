@@ -5,6 +5,7 @@
 #include <cmath>
 #include <string>
 #include <algorithm>
+#include <cstdio>
 #include "CFont.h"
 #include "CSprite2d.h"
 #include "CTimeCycle.h"
@@ -31,6 +32,7 @@ namespace {
  unsigned int g_rng=0x6D2B79F5u;
  unsigned int Rand(){g_rng^=g_rng<<13;g_rng^=g_rng>>17;g_rng^=g_rng<<5;return g_rng;}
  float Rand01(){return float(Rand()&0x00FFFFFFu)/16777216.0f;}
+ float Distance2D(const CVector&a,const CVector&b){float x=a.x-b.x,y=a.y-b.y;return std::sqrt(x*x+y*y);}
  std::string ConfigPath(){
   char path[MAX_PATH]{};GetModuleFileNameA(nullptr,path,MAX_PATH);
   std::string s(path);auto p=s.find_last_of("\\/");
@@ -143,7 +145,7 @@ namespace {
   if(!g_enabled)return;
   const float dt=std::clamp(CTimer::ms_fTimeStep/50.0f,0.0f,.1f);
   g_snow->Update(dt);
-  CPed* ped=FindPlayerPed();
+  if(!g_config.tracks){g_havePlayerPos=false;g_haveVehiclePos=false;return;}\n  CPed* ped=FindPlayerPed();
   if(ped){
    CVector p=ped->GetPosition();
    if(g_havePlayerPos){
