@@ -8,16 +8,16 @@
     <ProjectGuid>{E0A91B73-86A5-4A4D-91B0-2D2A9F2A5D11}</ProjectGuid>
     <Keyword>Win32Proj</Keyword><RootNamespace>WinterCore</RootNamespace><WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
-  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.Default.props" />
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
   <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration"><ConfigurationType>DynamicLibrary</ConfigurationType><UseDebugLibraries>false</UseDebugLibraries><PlatformToolset>v143</PlatformToolset><WholeProgramOptimization>true</WholeProgramOptimization></PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration"><ConfigurationType>DynamicLibrary</ConfigurationType><UseDebugLibraries>true</UseDebugLibraries><PlatformToolset>v143</PlatformToolset></PropertyGroup>
-  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.props" />
-  <PropertyGroup><OutDir>$(ProjectDir)bin\\$(Configuration)\\</OutDir><IntDir>$(ProjectDir)obj\\$(Configuration)\\</IntDir><TargetName>WinterCore</TargetName><TargetExt>.asi</TargetExt><PluginSdkDir Condition="'$(PluginSdkDir)'==''">C:\\plugin-sdk</PluginSdkDir></PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup><OutDir>$(ProjectDir)bin\$(Configuration)\</OutDir><IntDir>$(ProjectDir)obj\$(Configuration)\</IntDir><TargetName>WinterCore</TargetName><TargetExt>.asi</TargetExt><PluginSdkDir Condition="'$(PluginSdkDir)'==''">C:\plugin-sdk</PluginSdkDir></PropertyGroup>
   <ItemDefinitionGroup>
-    <ClCompile><WarningLevel>Level4</WarningLevel><SDLCheck>true</SDLCheck><LanguageStandard>stdcpp17</LanguageStandard><PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions><AdditionalIncludeDirectories>$(ProjectDir)include;$(PluginSdkDir)\\plugin_sa\\;$(PluginSdkDir)\\shared\\;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories><RuntimeLibrary>MultiThreaded</RuntimeLibrary></ClCompile>
-    <Link><SubSystem>Windows</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation><AdditionalLibraryDirectories>$(PluginSdkDir)\\output\\;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories></Link>
+    <ClCompile><WarningLevel>Level4</WarningLevel><SDLCheck>true</SDLCheck><LanguageStandard>stdcpp17</LanguageStandard><PreprocessorDefinitions>WIN32;_WINDOWS;_USRDLL;GTASA;PLUGIN_SGV_10US;RW;%(PreprocessorDefinitions)</PreprocessorDefinitions><AdditionalIncludeDirectories>$(ProjectDir)include;$(PluginSdkDir)\plugin_sa;$(PluginSdkDir)\plugin_sa\game_sa;$(PluginSdkDir)\plugin_sa\game_sa\enums;$(PluginSdkDir)\plugin_sa\game_sa\rw;$(PluginSdkDir)\safetyhook;$(PluginSdkDir)\shared;$(PluginSdkDir)\shared\game;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories><RuntimeLibrary>MultiThreaded</RuntimeLibrary></ClCompile>
+    <Link><SubSystem>Windows</SubSystem><GenerateDebugInformation>true</GenerateDebugInformation><AdditionalDependencies>Plugin.lib;%(AdditionalDependencies)</AdditionalDependencies><AdditionalLibraryDirectories>$(PluginSdkDir)\output\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories></Link>
   </ItemDefinitionGroup>
-  <ItemGroup><ClCompile Include="src\\Logger.cpp" /><ClCompile Include="src\\SnowField.cpp" /><ClCompile Include="src\\SnowWeather.cpp" /><ClCompile Include="src\\RuntimeConfig.cpp" /><ClCompile Include="src\\SurfaceMesh.cpp" /><ClCompile Include="src\\GameSurfaceSampler.cpp" /><ClCompile Include="src\\WinterCore.cpp" /></ItemGroup>
-  <ItemGroup><ClInclude Include="include\\Logger.h" /><ClInclude Include="include\\SnowField.h" /><ClInclude Include="include\\SnowWeather.h" /><ClInclude Include="include\\RuntimeConfig.h" /><ClInclude Include="include\\SurfaceMesh.h" /><ClInclude Include="include\\GameSurfaceSampler.h" /></ItemGroup>
-  <Import Project="$(VCTargetsPath)\\Microsoft.Cpp.targets" />
+  <ItemGroup><ClCompile Include="src\Logger.cpp" /><ClCompile Include="src\SnowField.cpp" /><ClCompile Include="src\SnowWeather.cpp" /><ClCompile Include="src\RuntimeConfig.cpp" /><ClCompile Include="src\SurfaceMesh.cpp" /><ClCompile Include="src\GameSurfaceSampler.cpp" /><ClCompile Include="src\WinterCore.cpp" /></ItemGroup>
+  <ItemGroup><ClInclude Include="include\Logger.h" /><ClInclude Include="include\SnowField.h" /><ClInclude Include="include\SnowWeather.h" /><ClInclude Include="include\RuntimeConfig.h" /><ClInclude Include="include\SurfaceMesh.h" /><ClInclude Include="include\GameSurfaceSampler.h" /></ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>
