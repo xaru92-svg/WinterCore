@@ -326,22 +326,30 @@ namespace {
 
   const float px=24.0f,py=24.0f,pw=438.0f,ph=420.0f;
   const float rowX=px+14.0f,rowW=pw-28.0f;
-  bool changed=false;
-  if(KeyPressed(VK_ESCAPE,g_escWasDown)){g_menuOpen=false;SetMenuCursorVisible(false);return;}
-
-  auto over=[&](float x,float y,float w,float h){return haveMouse&&Hit(mx,my,x,y,w,h);};
   const float row0=py+70.0f,row1=py+106.0f,row2=py+142.0f;
   const float depthY=py+178.0f,rateY=py+224.0f;
   const float tracksY=py+270.0f,blueY=py+306.0f,clearY=py+342.0f,closeY=py+378.0f;
   const float sliderX=px+190.0f,sliderW=145.0f;
+  bool changed=false;
+
+  if(KeyPressed(VK_ESCAPE,g_escWasDown)){
+   g_menuOpen=false;SetMenuCursorVisible(false);return;
+  }
+  auto over=[&](float x,float y,float width,float height){
+   return haveMouse&&Hit(mx,my,x,y,width,height);
+  };
   if(mousePressed){
    if(over(rowX,row0,rowW,31.0f)){g_enabled=!g_enabled;changed=true;}
    else if(over(rowX,row1,rowW,31.0f)){
-    g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);changed=true;
-   }else if(over(rowX,row2,rowW,31.0f)){g_config.snow.accumulationEnabled=!g_config.snow.accumulationEnabled;changed=true;}
-   else if(over(sliderX,depthY+23.0f,sliderW,13.0f)){g_dragSlider=1;g_sliderDirty=true;}
-   else if(over(sliderX,rateY+23.0f,sliderW,13.0f)){g_dragSlider=2;g_sliderDirty=true;}
-   else if(over(rowX,tracksY,rowW,31.0f)){g_config.tracks=!g_config.tracks;changed=true;}
+    g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
+    changed=true;
+   }else if(over(rowX,row2,rowW,31.0f)){
+    g_config.snow.accumulationEnabled=!g_config.snow.accumulationEnabled;changed=true;
+   }else if(over(sliderX,depthY+23.0f,sliderW,13.0f)){
+    g_dragSlider=1;g_sliderDirty=true;
+   }else if(over(sliderX,rateY+23.0f,sliderW,13.0f)){
+    g_dragSlider=2;g_sliderDirty=true;
+   }else if(over(rowX,tracksY,rowW,31.0f)){g_config.tracks=!g_config.tracks;changed=true;}
    else if(over(rowX,blueY,rowW,31.0f)){g_config.blueWinter=!g_config.blueWinter;changed=true;}
    else if(over(rowX,clearY,rowW,31.0f)){
     if(g_snow)g_snow->Clear();
@@ -376,11 +384,13 @@ namespace {
    DrawUiText(rowX+10.0f,y+8.0f,label,CRGBA(222,232,244,255),.25f);
    DrawUiText(rowX+rowW-125.0f,y+8.0f,value,hot?CRGBA(151,213,255,255):CRGBA(176,207,232,255),.25f);
   };
+  const wchar_t* onOffOn=L"\u0412\u041a\u041b";
+  const wchar_t* onOffOff=L"\u0412\u042b\u041a\u041b";
+  const wchar_t* levels[]={L"\u0412\u042b\u041a\u041b",L"\u041b\u0401\u0413\u041a\u0418\u0419",L"\u0421\u0420\u0415\u0414\u041d\u0418\u0419",L"\u0421\u0418\u041b\u042c\u041d\u042b\u0419"};
   char value[64]{};
-  drawRow(row0,L"\u042d\u0444\u0444\u0435\u043a\u0442\u0020\u043c\u043e\u0434\u0430",g_enabled?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,row0,rowW,31.0f));
-  const char*levels[]={const char*levels[]={"OFF","LIGHT","MEDIUM","HEAVY"};,"LIGHT","MEDIUM","HEAVY"};
+  drawRow(row0,L"\u042d\u0444\u0444\u0435\u043a\u0442\u0020\u043c\u043e\u0434\u0430",g_enabled?onOffOn:onOffOff,over(rowX,row0,rowW,31.0f));
   drawRow(row1,L"\u0418\u043d\u0442\u0435\u043d\u0441\u0438\u0432\u043d\u043e\u0441\u0442\u044c\u0020\u0441\u043d\u0435\u0433\u043e\u043f\u0430\u0434\u0430",levels[static_cast<int>(g_config.snowfall)],over(rowX,row1,rowW,31.0f));
-  drawRow(row2,L"\u041d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u0438\u0435\u0020\u0441\u043d\u0435\u0433\u0430",g_config.snow.accumulationEnabled?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,row2,rowW,31.0f));
+  drawRow(row2,L"\u041d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u0438\u0435\u0020\u0441\u043d\u0435\u0433\u0430",g_config.snow.accumulationEnabled?onOffOn:onOffOff,over(rowX,row2,rowW,31.0f));
 
   DrawUiRect(rowX,depthY,rowW,42.0f,CRGBA(17,29,43,238));
   DrawUiText(rowX+10.0f,depthY+5.0f,L"\u041c\u0430\u043a\u0441\u0438\u043c\u0430\u043b\u044c\u043d\u0430\u044f\u0020\u0442\u043e\u043b\u0449\u0438\u043d\u0430",CRGBA(222,232,244,255),.24f);
@@ -400,8 +410,8 @@ namespace {
   DrawUiRect(sliderX,rateY+26.0f,sliderW*rateT,6.0f,CRGBA(107,185,246,255));
   DrawUiRect(sliderX+sliderW*rateT-4.0f,rateY+22.0f,8.0f,14.0f,CRGBA(225,241,255,255));
 
-  drawRow(tracksY,L"\u0421\u043b\u0435\u0434\u044b\u0020\u0438\u0020\u043a\u043e\u043b\u0435\u044f",g_config.tracks?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,tracksY,rowW,31.0f));
-  drawRow(blueY,L"\u0425\u043e\u043b\u043e\u0434\u043d\u0430\u044f\u0020\u0446\u0432\u0435\u0442\u043e\u043a\u043e\u0440\u0440\u0435\u043a\u0446\u0438\u044f",g_config.blueWinter?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,blueY,rowW,31.0f));
+  drawRow(tracksY,L"\u0421\u043b\u0435\u0434\u044b\u0020\u0438\u0020\u043a\u043e\u043b\u0435\u044f",g_config.tracks?onOffOn:onOffOff,over(rowX,tracksY,rowW,31.0f));
+  drawRow(blueY,L"\u0425\u043e\u043b\u043e\u0434\u043d\u0430\u044f\u0020\u0446\u0432\u0435\u0442\u043e\u043a\u043e\u0440\u0440\u0435\u043a\u0446\u0438\u044f",g_config.blueWinter?onOffOn:onOffOff,over(rowX,blueY,rowW,31.0f));
   drawRow(clearY,L"\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c\u0020\u0441\u043b\u0435\u0434\u044b",L"\u0421\u0411\u0420\u041e\u0421",over(rowX,clearY,rowW,31.0f));
   DrawUiRect(rowX,closeY,rowW,30.0f,over(rowX,closeY,rowW,30.0f)?CRGBA(49,102,148,255):CRGBA(26,53,78,255));
   DrawUiText(rowX+rowW*.5f-42.0f,closeY+8.0f,L"\u0421\u041e\u0425\u0420\u0410\u041d\u0418\u0422\u042c\u0020\u0418\u0020\u0417\u0410\u041a\u0420\u042b\u0422\u042c",CRGBA(245,249,255,255),.25f);
