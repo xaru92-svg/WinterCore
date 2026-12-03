@@ -363,7 +363,8 @@ namespace {
    const float t=std::clamp((mx-sliderX)/sliderW,0.0f,1.0f);
    if(g_dragSlider==1)g_config.snow.maxDepth=.03f+t*.32f;
    else g_config.snow.accumulationPerSecond=.00005f+t*.00245f;
-   changed=true;g_sliderDirty=true;
+   if(g_snow)g_snow->SetConfig(g_config.snow);
+   g_sliderDirty=true;
   }
   if(mouseReleased){
    if(g_sliderDirty){changed=true;g_sliderDirty=false;}
