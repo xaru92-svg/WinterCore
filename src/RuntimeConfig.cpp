@@ -43,6 +43,8 @@ bool LoadConfig(const std::string&path,RuntimeConfig&c){
    else if(k=="SnowDepth")c.snow.maxDepth=std::clamp(f,0.f,1.f);
    else if(k=="CellSize")c.snow.cellSize=std::clamp(f,.05f,5.f);
    else if(k=="RecoveryPerSecond")c.snow.recoveryPerSecond=std::clamp(f,0.f,.1f);
+   else if(k=="AccumulationEnabled")c.snow.accumulationEnabled=f!=0;
+   else if(k=="AccumulationPerSecond")c.snow.accumulationPerSecond=std::clamp(f,0.f,.01f);
    else if(k=="MaxCells")c.snow.maxCells=std::clamp(static_cast<unsigned>(std::max(0.f,f)),1000u,500000u);
   }else if(section=="Tracks"){
    if(k=="PlayerRadius")c.snow.playerRadius=std::clamp(f,.05f,2.f);
