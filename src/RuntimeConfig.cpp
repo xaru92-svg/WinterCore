@@ -64,4 +64,17 @@ bool SaveDefaultConfig(const std::string&path){
   <<"[Weather]\nSnowfall=2\nBlueWinter=1\n\n[Controls]\nToggleMenuKey=0x7A\n";
  return bool(o);
 }
+
+bool SaveConfig(const std::string&path,const RuntimeConfig&c){
+ std::ofstream o(path);if(!o)return false;
+ o<<"[General]\\nEnabled="<<(c.enabled?1:0)<<"\\nSnowDepth="<<c.snow.maxDepth
+  <<"\\nCellSize="<<c.snow.cellSize<<"\\nRecoveryPerSecond="<<c.snow.recoveryPerSecond
+  <<"\\nMaxCells="<<c.snow.maxCells<<"\\n\\n[Tracks]\\nPlayerRadius="<<c.snow.playerRadius
+  <<"\\nVehicleRadius="<<c.snow.vehicleRadius<<"\\nPlayerCompression="<<c.snow.playerCompression
+  <<"\\nVehicleCompression="<<c.snow.vehicleCompression<<"\\nTrackLifetimeSeconds="<<c.snow.trackLifetimeSeconds
+  <<"\\n\\n[Weather]\\nSnowfall="<<static_cast<int>(c.snowfall)<<"\\nBlueWinter="<<(c.blueWinter?1:0)
+  <<"\\n\\n[Controls]\\nToggleMenuKey=0x"<<std::hex<<c.menuKey<<"\\n";
+ return bool(o);
+}
+
 }
