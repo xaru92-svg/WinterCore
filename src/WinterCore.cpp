@@ -111,11 +111,14 @@ namespace {
   CFont::PrintString(x,y+24,"UP/DOWN: SELECT   LEFT/RIGHT: ADJUST");
   CFont::SetColor(CRGBA(235,240,248,255));
   char line[128];
-  std::snprintf(line,sizeof(line),"%s Snow effect: %s",g_menuSelected==0?">":" ",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
+  std::snprintf(line,sizeof(line),"%s Effect: %s",g_menuSelected==0?">":" ",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
   const char*levels[]={"Off","Light","Medium","Heavy"};
-  std::snprintf(line,sizeof(line),"%s Snowfall: %s",g_menuSelected==1?">":" ",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
+  std::snprintf(line,sizeof(line),"%s Visual snowfall: %s",g_menuSelected==1?">":" ",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
   std::snprintf(line,sizeof(line),"%s Blue Winter: %s",g_menuSelected==2?">":" ",g_config.blueWinter?"ON":"OFF");CFont::PrintString(x,y+102,line);
-  std::snprintf(line,sizeof(line),"%s Tracks simulation: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);\n  std::snprintf(line,sizeof(line),"%s Static snow height: %.2f m",g_menuSelected==4?">":" ",g_config.snow.maxDepth);CFont::PrintString(x,y+150,line);\n  CFont::SetColor(CRGBA(160,190,220,220));\n  CFont::PrintString(x,y+178,"Snow height is manual; weather does not add snow.");
+  std::snprintf(line,sizeof(line),"%s Footprints/tracks: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);
+  std::snprintf(line,sizeof(line),"%s Static snow height: %.2f m",g_menuSelected==4?">":" ",g_config.snow.maxDepth);CFont::PrintString(x,y+150,line);
+  CFont::SetColor(CRGBA(160,190,220,220));
+  CFont::PrintString(x,y+178,"Manual snow depth - weather does not change it.");
   CFont::SetBackground(false,false);
  }
  void OnDraw(){
@@ -128,24 +131,29 @@ namespace {
   if(!g_snow)return;
   if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   if(g_menuOpen){
-   static int selected=0;
-   if(KeyPressed(VK_UP,g_upWasDown))selected=(selected+3)%4;
-   if(KeyPressed(VK_DOWN,g_downWasDown))selected=(selected+1)%4;
+   if(KeyPressed(VK_UP,g_upWasDown))g_menuSelected=(g_menuSelected+4)%5;
+   if(KeyPressed(VK_DOWN,g_downWasDown))g_menuSelected=(g_menuSelected+1)%5;
    if(KeyPressed(VK_ESCAPE,g_escWasDown))g_menuOpen=false;
    if(KeyPressed(VK_RETURN,g_enterWasDown)){
-    if(selected==0)g_enabled=!g_enabled;
-    else if(selected==1)g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
-    else if(selected==2)g_config.blueWinter=!g_config.blueWinter;
+    if(g_menuSelected==0)g_enabled=!g_enabled;
+    else if(g_menuSelected==1)g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
+    else if(g_menuSelected==2)g_config.blueWinter=!g_config.blueWinter;
     else if(g_menuSelected==3)g_config.tracks=!g_config.tracks;
    }
+   if(KeyPressed(VK_LEFT,g_leftWasDown)&&g_menuSelected==4)g_config.snow.maxDepth=std::max(0.0f,g_config.snow.maxDepth-0.01f);
+   if(KeyPressed(VK_RIGHT,g_rightWasDown)&&g_menuSelected==4)g_config.snow.maxDepth=std::min(0.35f,g_config.snow.maxDepth+0.01f);
+   g_snow->SetConfig(g_config.snow);
+   g_config.enabled=g_enabled;
+   SaveConfig(ConfigPath(),g_config);
   }else{
-   g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=false;
+   g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=g_leftWasDown=g_rightWasDown=false;
   }
   ApplyWinterTimecycle();
   if(!g_enabled)return;
   const float dt=std::clamp(CTimer::ms_fTimeStep/50.0f,0.0f,.1f);
   g_snow->Update(dt);
-  if(!g_config.tracks){g_havePlayerPos=false;g_haveVehiclePos=false;return;}\n  CPed* ped=FindPlayerPed();
+  if(!g_config.tracks){g_havePlayerPos=false;g_haveVehiclePos=false;return;}
+  CPed* ped=FindPlayerPed();
   if(ped){
    CVector p=ped->GetPosition();
    if(g_havePlayerPos){
@@ -175,14 +183,3 @@ namespace {
   g_weather.SetLevel(g_config.snowfall);
   g_weather.Update(dt,{anchor.x,anchor.y,anchor.z});
  }
-}
-}
-BOOL APIENTRY DllMain(HMODULE hModule,DWORD reason,LPVOID){
- if(reason==DLL_PROCESS_ATTACH){
-  DisableThreadLibraryCalls(hModule);
-  plugin::Events::gameProcessEvent+=OnGameProcess;
-  plugin::Events::drawingEvent+=OnDraw;
- }
- return TRUE;
-}
-extern "C" __declspec(dllexport) const char* WinterCore_GetVersion(){return "WinterCore development build 0.4.2";}
