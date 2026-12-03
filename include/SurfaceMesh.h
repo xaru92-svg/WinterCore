@@ -64,5 +64,7 @@ public:
    }
   }
  }
+private:
+ SurfaceMeshConfig cfg_;
 };
 } // namespace wintercore
