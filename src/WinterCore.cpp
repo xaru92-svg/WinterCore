@@ -3,76 +3,77 @@
 #include <plugin.h>
 #include <memory>
 #include <cmath>
+#include <string>
 #include "SnowField.h"
+#include "SnowWeather.h"
+#include "RuntimeConfig.h"
 
-// This module is intentionally conservative: it does not replace d3d9.dll,
-// patch the D3D device, or overwrite game assets.
 namespace {
-    std::unique_ptr<wintercore::SnowField> g_snow;
-    bool g_enabled = true;
-    bool g_wasInitialized = false;
-    CVector g_lastPlayerPos{};
-    CVector g_lastVehiclePos{};
-    float g_playerStampDistance = 0.0f;
-    float g_vehicleStampDistance = 0.0f;
+ std::unique_ptr<wintercore::SnowField> g_snow;
+ wintercore::SnowWeather g_weather;
+ wintercore::RuntimeConfig g_config;
+ bool g_initialized=false,g_enabled=true;
+ CVector g_lastPlayerPos{},g_lastVehiclePos{};
+ bool g_havePlayerPos=false,g_haveVehiclePos=false;
+ float g_playerCarry=0.0f,g_vehicleCarry=0.0f;
+ bool g_f11WasDown=false;
 
-    float Distance2D(const CVector& a, const CVector& b) {
-        const float dx = a.x - b.x, dy = a.y - b.y;
-        return std::sqrt(dx*dx + dy*dy);
+ float Distance2D(const CVector&a,const CVector&b){float x=a.x-b.x,y=a.y-b.y;return std::sqrt(x*x+y*y);}
+ std::string ConfigPath(){char path[MAX_PATH]{};GetModuleFileNameA(nullptr,path,MAX_PATH);std::string s(path);auto p=s.find_last_of("\\/");if(p!=std::string::npos)s.resize(p+1);else s.clear();return s+"WinterCore.ini";}
+ void Initialize(){
+  if(g_initialized)return;
+  g_initialized=true;
+  const std::string path=ConfigPath();
+  if(!wintercore::LoadConfig(path,g_config))wintercore::SaveDefaultConfig(path);
+  g_snow.reset(new wintercore::SnowField(g_config.snow));
+  g_weather.SetLevel(g_config.snowfall);
+  g_enabled=g_config.enabled;
+ }
+ void OnGameProcess(){
+  Initialize();
+  if(!g_snow)return;
+  const bool f11=(GetAsyncKeyState(g_config.menuKey)&0x8000)!=0;
+  if(f11&&!g_f11WasDown)g_enabled=!g_enabled;
+  g_f11WasDown=f11;
+  if(!g_enabled)return;
+
+  // Plugin event is frame-driven. Clamp the simulation step to keep it stable.
+  const float dt=1.0f/30.0f;
+  g_snow->Update(dt);
+  CPed* ped=FindPlayerPed();
+  if(ped){
+   CVector p=ped->GetPosition();
+   if(g_havePlayerPos){
+    float d=Distance2D(p,g_lastPlayerPos);g_playerCarry+=d;
+    if(g_playerCarry>=0.18f){
+     g_snow->StampSegment({g_lastPlayerPos.x,g_lastPlayerPos.y,g_lastPlayerPos.z},{p.x,p.y,p.z},
+       0.12f,g_config.snow.playerRadius,g_config.snow.playerCompression);
+     g_playerCarry=0;
     }
+   }
+   g_lastPlayerPos=p;g_havePlayerPos=true;
+  }else g_havePlayerPos=false;
 
-    void Initialize() {
-        if (g_wasInitialized) return;
-        wintercore::SnowConfig cfg;
-        g_snow.reset(new wintercore::SnowField(cfg));
-        g_wasInitialized = true;
+  CVehicle* vehicle=FindPlayerVehicle(-1,false);
+  if(vehicle){
+   CVector p=vehicle->GetPosition();
+   if(g_haveVehiclePos){
+    float d=Distance2D(p,g_lastVehiclePos);g_vehicleCarry+=d;
+    if(g_vehicleCarry>=0.45f){
+     g_snow->StampSegment({g_lastVehiclePos.x,g_lastVehiclePos.y,g_lastVehiclePos.z},{p.x,p.y,p.z},
+       0.22f,g_config.snow.vehicleRadius,g_config.snow.vehicleCompression);
+     g_vehicleCarry=0;
     }
+   }
+   g_lastVehiclePos=p;g_haveVehiclePos=true;
+  }else g_haveVehiclePos=false;
 
-    void OnGameProcess() {
-        Initialize();
-        if (!g_enabled || !g_snow) return;
-
-        // Simulation time-step is clamped to avoid large recovery jumps on stalls.
-        g_snow->Update(1.0f / 30.0f);
-
-        // Local player sample: a production build should enumerate all CPeds
-        // and all CVehicles, then stamp only when their contact point is grounded.
-        CPed* ped = FindPlayerPed();
-        if (ped) {
-            const CVector p = ped->GetPosition();
-            if (g_playerStampDistance == 0.0f) g_lastPlayerPos = p;
-            const float d = Distance2D(p, g_lastPlayerPos);
-            g_playerStampDistance += d;
-            if (g_playerStampDistance >= 0.22f) {
-                g_snow->Stamp({p.x, p.y, p.z}, 0.24f, 0.055f);
-                g_playerStampDistance = 0.0f;
-            }
-            g_lastPlayerPos = p;
-        }
-
-        CVehicle* vehicle = FindPlayerVehicle(-1, false);
-        if (vehicle) {
-            const CVector p = vehicle->GetPosition();
-            if (g_vehicleStampDistance == 0.0f) g_lastVehiclePos = p;
-            const float d = Distance2D(p, g_lastVehiclePos);
-            g_vehicleStampDistance += d;
-            if (g_vehicleStampDistance >= 0.55f) {
-                g_snow->Stamp({p.x, p.y, p.z}, 0.58f, 0.12f);
-                g_vehicleStampDistance = 0.0f;
-            }
-            g_lastVehiclePos = p;
-        }
-    }
+  CVector camera=TheCamera.GetPosition();
+  g_weather.Update(dt,{camera.x,camera.y,camera.z});
+ }
 }
-
-BOOL APIENTRY DllMain(HMODULE hModule, DWORD reason, LPVOID) {
-    if (reason == DLL_PROCESS_ATTACH) {
-        DisableThreadLibraryCalls(hModule);
-        plugin::Events::gameProcessEvent += OnGameProcess;
-    }
-    return TRUE;
+BOOL APIENTRY DllMain(HMODULE hModule,DWORD reason,LPVOID){
+ if(reason==DLL_PROCESS_ATTACH){DisableThreadLibraryCalls(hModule);plugin::Events::gameProcessEvent+=OnGameProcess;}
+ return TRUE;
 }
-
-extern "C" __declspec(dllexport) const char* WinterCore_GetVersion() {
-    return "WinterCore source prototype 0.1.0";
-}
+extern "C" __declspec(dllexport) const char* WinterCore_GetVersion(){return "WinterCore development build 0.2.0";}
