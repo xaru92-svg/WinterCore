@@ -6,7 +6,7 @@ int main(){
  wintercore::SurfaceMeshBuilder builder;
  wintercore::SurfaceMesh mesh;
  builder.Build({0,0,0},field,[](float,float,float&z){z=10.0f;return true;},mesh);
- assert(mesh.vertices.empty()); // no snow depth deformation does not create unsupported snow cells
+ assert(!mesh.vertices.empty()); // base snow layer is present on sampled ground
  field.Stamp({0,0,10},1.0f,.1f);
  builder.Build({0,0,0},field,[](float,float,float&z){z=10.0f;return true;},mesh);
  assert(!mesh.vertices.empty());
