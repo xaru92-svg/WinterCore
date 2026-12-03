@@ -10,6 +10,11 @@ namespace {
  bool g_lockReady=false;
  std::string g_path;
  const long kMaxLogBytes=1024L*1024L;
+ FILE* OpenAppend(const std::string& path){
+  FILE* file=nullptr;
+  if(fopen_s(&file,path.c_str(),"ab")!=0)return nullptr;
+  return file;
+ }
  const char* LevelName(LogLevel l){switch(l){case LogLevel::Warning:return "WARN";case LogLevel::Error:return "ERROR";default:return "INFO";}}
  void RotateIfNeeded(){
   if(!g_file)return;
@@ -19,7 +24,7 @@ namespace {
   std::string old=g_path+".1";
   DeleteFileA(old.c_str());
   MoveFileA(g_path.c_str(),old.c_str());
-  g_file=fopen(g_path.c_str(),"ab");
+  g_file=OpenAppend(g_path);
  }
 }
 void LogInit(const std::string& dir){
@@ -27,7 +32,7 @@ void LogInit(const std::string& dir){
  EnterCriticalSection(&g_lock);
  if(g_file){fclose(g_file);g_file=nullptr;}
  g_path=dir+"WinterCore.log";
- g_file=fopen(g_path.c_str(),"ab");
+ g_file=OpenAppend(g_path);
  if(g_file){
   SYSTEMTIME t;GetLocalTime(&t);
   fprintf(g_file,"\n[%04u-%02u-%02u %02u:%02u:%02u] --- WinterCore session start ---\n",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
