@@ -10,6 +10,7 @@
 #include <limits>
 #include <unordered_map>
 #include <vector>
+#include <cstring>
 #include <rwcore.h>
 #include <rwplcore.h>
 #include "CFont.h"
@@ -23,6 +24,7 @@
 
 namespace {
  using namespace wintercore;
+ HMODULE g_moduleHandle=nullptr;
  std::unique_ptr<SnowField> g_snow;
  SnowWeather g_weather;
  GameSurfaceSampler g_surfaceSampler;
@@ -52,12 +54,16 @@ namespace {
  unsigned int Rand(){g_rng^=g_rng<<13;g_rng^=g_rng>>17;g_rng^=g_rng<<5;return g_rng;}
  float Rand01(){return float(Rand()&0x00FFFFFFu)/16777216.0f;}
  float Distance2D(const CVector&a,const CVector&b){float x=a.x-b.x,y=a.y-b.y;return std::sqrt(x*x+y*y);}
- std::string ConfigPath(){
-  char path[MAX_PATH]{};GetModuleFileNameA(nullptr,path,MAX_PATH);
-  std::string s(path);auto p=s.find_last_of("\\/");
-  if(p!=std::string::npos)s.resize(p+1);else s.clear();
-  return s+"WinterCore.ini";
+ std::string ModuleDirectory(){
+  char path[MAX_PATH]{};
+  DWORD length=g_moduleHandle?GetModuleFileNameA(g_moduleHandle,path,MAX_PATH):0;
+  if(length==0||length>=MAX_PATH)length=GetModuleFileNameA(nullptr,path,MAX_PATH);
+  std::string directory(path,length<MAX_PATH?length:0);
+  const auto slash=directory.find_last_of("\\/");
+  if(slash!=std::string::npos)directory.resize(slash+1);else directory.clear();
+  return directory;
  }
+ std::string ConfigPath(){return ModuleDirectory()+"WinterCore.ini";}
  bool KeyPressed(int key,bool&wasDown){
   bool down=(GetAsyncKeyState(key)&0x8000)!=0;
   bool pressed=down&&!wasDown;wasDown=down;return pressed;
@@ -80,6 +86,12 @@ namespace {
   if(!LoadConfig(path,g_config)){
    LogWrite(LogLevel::Warning,"config","WinterCore.ini not found or unreadable; writing defaults");
    if(!SaveDefaultConfig(path))LogWrite(LogLevel::Error,"config","Failed to create WinterCore.ini");
+  }
+  // Upgrade the previous preview's default F11 setting to F12.
+  if(g_config.menuKey==0x7A){
+   g_config.menuKey=0x7B;
+   if(!SaveConfig(path,g_config))LogWrite(LogLevel::Warning,"config","Could not migrate ToggleMenuKey from F11 to F12");
+   else LogWrite(LogLevel::Info,"config","Migrated ToggleMenuKey from F11 to F12");
   }
   LogWrite(LogLevel::Info,"config","Configuration loaded");
   g_initialized=true;
@@ -235,7 +247,7 @@ namespace {
   CFont::SetColor(CRGBA(225,238,255,255));
   CFont::SetOrientation(ALIGN_LEFT);
   CFont::SetWrapx(520.0f);
-  CFont::PrintString(x,y,"WINTERCORE  |  F11 - CLOSE");
+  CFont::PrintString(x,y,"WINTERCORE  |  F12 - CLOSE");
   CFont::SetColor(CRGBA(130,190,255,255));
   CFont::PrintString(x,y+24,"UP/DOWN: SELECT   LEFT/RIGHT: ADJUST");
   CFont::SetColor(CRGBA(235,240,248,255));
@@ -250,10 +262,13 @@ namespace {
   CFont::PrintString(x,y+178,"Manual snow depth - weather does not change it.");
   CFont::SetBackground(false,false);
  }
+ void OnWorldDraw(){
+  if(!g_initialized)return;
+  DrawWorldSnow();
+ }
  void OnDraw(){
   if(!g_initialized)return;
   if(!g_drawLogged){LogWrite(LogLevel::Info,"render","Drawing callback is running");g_drawLogged=true;}
-  DrawWorldSnow();
   DrawSnow();
   DrawMenu();
  }
@@ -363,9 +378,57 @@ namespace {
  struct WinterCoreEvents {
   WinterCoreEvents() {
    plugin::Events::gameProcessEvent += OnGameProcess;
+   plugin::Events::renderSceneEvent += OnWorldDraw;
    plugin::Events::drawingEvent += OnDraw;
-   wintercore::LogWrite(wintercore::LogLevel::Info,"events","Game-process and drawing callbacks registered");
+   wintercore::LogWrite(wintercore::LogLevel::Info,"events","Game-process, world-render and drawing callbacks registered");
   }
  } g_winterCoreEvents;
 }
 } // namespace
+
+static void WriteWinterCoreBootMarker(HMODULE module){
+ char modulePath[MAX_PATH]{};
+ const DWORD length=GetModuleFileNameA(module,modulePath,MAX_PATH);
+ char logPath[MAX_PATH]{};
+ if(length>0&&length<MAX_PATH){
+  size_t dirLength=std::strlen(modulePath);
+  while(dirLength>0&&modulePath[dirLength-1]!='\\'&&modulePath[dirLength-1]!='/')--dirLength;
+  const char name[]="WinterCore_boot.log";
+  if(dirLength+sizeof(name)<=MAX_PATH){
+   std::memcpy(logPath,modulePath,dirLength);
+   std::memcpy(logPath+dirLength,name,sizeof(name));
+  }
+ }
+ HANDLE file=INVALID_HANDLE_VALUE;
+ if(logPath[0]){
+  file=CreateFileA(logPath,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                   nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+ }
+ if(file==INVALID_HANDLE_VALUE){
+  char tempPath[MAX_PATH]{};
+  const DWORD tempLength=GetTempPathA(MAX_PATH,tempPath);
+  const char name[]="WinterCore_boot.log";
+  if(tempLength>0&&tempLength+sizeof(name)<=MAX_PATH){
+   std::memcpy(tempPath+tempLength,name,sizeof(name));
+   file=CreateFileA(tempPath,FILE_APPEND_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,
+                    nullptr,OPEN_ALWAYS,FILE_ATTRIBUTE_NORMAL,nullptr);
+  }
+ }
+ if(file!=INVALID_HANDLE_VALUE){
+  static const char message[]="WinterCore: DLL_PROCESS_ATTACH; ASI loaded by Windows loader\r\n";
+  DWORD written=0;
+  WriteFile(file,message,static_cast<DWORD>(sizeof(message)-1),&written,nullptr);
+  CloseHandle(file);
+ }else{
+  OutputDebugStringA("WinterCore: DLL_PROCESS_ATTACH; unable to create boot log\n");
+ }
+}
+
+BOOL WINAPI DllMain(HINSTANCE instance,DWORD reason,LPVOID){
+ if(reason==DLL_PROCESS_ATTACH){
+  g_moduleHandle=instance;
+  DisableThreadLibraryCalls(instance);
+  WriteWinterCoreBootMarker(instance);
+ }
+ return TRUE;
+}
