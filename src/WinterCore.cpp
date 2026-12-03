@@ -49,6 +49,8 @@ namespace {
  bool g_cursorVisible=false,g_mouseWasDown=false,g_sliderDirty=false;
  int g_dragSlider=0;
  unsigned int g_lastMeshDiagnosticAt=0;
+ unsigned int g_lastSimulationFrame=0;
+ bool g_hasSimulationFrame=false,g_simulationFallbackLogged=false;
 
  struct Flake { float x,y,speed,size,phase; };
  Flake g_flakes[240]{};
@@ -412,24 +414,32 @@ namespace {
   }
   DrawWorldSnow();
  }
+ void RunSimulation();
  void OnDraw(){
   Initialize();
   if(!g_initialized)return;
-  // Accept the menu hotkey from the render callback too, as a fallback if gameProcessEvent is not reached.
-  if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   if(!g_drawLogged){
    LogWrite(LogLevel::Info,"callback","drawingEvent received");
    g_drawLogged=true;
   }
+  // The installed game build does not always dispatch gameProcessEvent. The
+  // drawing callback is confirmed to run, so drive simulation here as a fallback.
+  if(!g_simulationFallbackLogged){
+   LogWrite(LogLevel::Warning,"callback","Simulation fallback active: updating snow from drawingEvent");
+   g_simulationFallbackLogged=true;
+  }
+  RunSimulation();
+  if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   DrawSnow();
   DrawMenu();
  }
- void OnGameProcess(){
+ void RunSimulation(){
   Initialize();
-  if(!g_processLogged){
-   LogWrite(LogLevel::Info,"callback","gameProcessEvent received");
-   g_processLogged=true;
-  }
+  if(!g_initialized)return;
+  const unsigned int frame=CTimer::m_snTimeInMilliseconds;
+  if(g_hasSimulationFrame&&frame==g_lastSimulationFrame)return;
+  g_hasSimulationFrame=true;
+  g_lastSimulationFrame=frame;
   if(!g_snow)return;
   if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   if(!g_menuOpen)g_escWasDown=false;
@@ -511,6 +521,13 @@ namespace {
   }
   g_weather.SetLevel(g_config.snowfall);
   g_weather.Update(dt,{anchor.x,anchor.y,anchor.z});
+ }
+ void OnGameProcess(){
+  if(!g_processLogged){
+   LogWrite(LogLevel::Info,"callback","gameProcessEvent received");
+   g_processLogged=true;
+  }
+  RunSimulation();
  }
 
 namespace {
