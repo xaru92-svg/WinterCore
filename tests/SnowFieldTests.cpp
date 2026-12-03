@@ -1,0 +1,3 @@
+#include "../include/SnowField.h"
+#include <cassert>
+int main(){wintercore::SnowConfig c;c.maxDepth=.2f;c.cellSize=.2f;c.recoveryPerSecond=.1f;c.trackLifetimeSeconds=1;wintercore::SnowField f(c);wintercore::Vec3 p{0,0,0};assert(f.DepthAt(p)>.19f);f.Stamp(p,.5f,.1f);assert(f.DepthAt(p)<.2f);float d=f.DepthAt(p);f.Update(.1f);assert(f.DepthAt(p)>d);f.StampSegment({0,0,0},{2,0,0},.1f,.2f,.05f);assert(f.CellCount()>1);f.Clear();assert(f.CellCount()==0);return 0;}
