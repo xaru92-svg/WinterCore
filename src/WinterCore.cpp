@@ -13,11 +13,14 @@
 #include "SnowWeather.h"
 #include "RuntimeConfig.h"
 #include "Logger.h"
+#include "GameSurfaceSampler.h"
 
 namespace {
  using namespace wintercore;
  std::unique_ptr<SnowField> g_snow;
  SnowWeather g_weather;
+ GameSurfaceSampler g_surfaceSampler;
+ bool g_drawLogged=false,g_playerSurfaceWarned=false,g_vehicleSurfaceWarned=false;
  RuntimeConfig g_config;
  bool g_initialized=false,g_enabled=true,g_menuOpen=false;
  CVector g_lastPlayerPos{},g_lastVehiclePos{};
@@ -137,6 +140,7 @@ namespace {
  }
  void OnDraw(){
   if(!g_initialized)return;
+  if(!g_drawLogged){LogWrite(LogLevel::Info,"render","Drawing callback is running");g_drawLogged=true;}
   DrawSnow();
   DrawMenu();
  }
@@ -175,28 +179,43 @@ namespace {
   CPed* ped=FindPlayerPed();
   if(ped){
    CVector p=ped->GetPosition();
-   if(g_havePlayerPos){
-    float d=Distance2D(p,g_lastPlayerPos);g_playerCarry+=d;
-    if(g_playerCarry>=.18f){
-     g_snow->StampSegment({g_lastPlayerPos.x,g_lastPlayerPos.y,g_lastPlayerPos.z},{p.x,p.y,p.z},
-       .12f,g_config.snow.playerRadius,g_config.snow.playerCompression);
-     g_playerCarry=0;
+   CollisionSample ground{};
+   const bool onGround=g_surfaceSampler.Sample(p.x,p.y,p.z,ground);
+   if(onGround){
+    CVector grounded(ground.position.x,ground.position.y,ground.position.z);
+    if(g_havePlayerPos){
+     float d=Distance2D(grounded,g_lastPlayerPos);g_playerCarry+=d;
+     if(g_playerCarry>=.18f){
+      g_snow->StampSegment({g_lastPlayerPos.x,g_lastPlayerPos.y,g_lastPlayerPos.z},{grounded.x,grounded.y,grounded.z},
+        .12f,g_config.snow.playerRadius,g_config.snow.playerCompression);
+      g_playerCarry=0;
+     }
     }
+    g_lastPlayerPos=grounded;g_havePlayerPos=true;g_playerSurfaceWarned=false;
+   }else{
+    g_havePlayerPos=false;
+    if(!g_playerSurfaceWarned){LogWrite(LogLevel::Warning,"surface","Player ground collision sample unavailable; footprint stamping paused");g_playerSurfaceWarned=true;}
    }
-   g_lastPlayerPos=p;g_havePlayerPos=true;
   }else g_havePlayerPos=false;
   CVehicle* vehicle=FindPlayerVehicle(-1,false);
   if(vehicle){
    CVector p=vehicle->GetPosition();
-   if(g_haveVehiclePos){
-    float d=Distance2D(p,g_lastVehiclePos);g_vehicleCarry+=d;
-    if(g_vehicleCarry>=.45f){
-     g_snow->StampSegment({g_lastVehiclePos.x,g_lastVehiclePos.y,g_lastVehiclePos.z},{p.x,p.y,p.z},
-       .22f,g_config.snow.vehicleRadius,g_config.snow.vehicleCompression);
-     g_vehicleCarry=0;
+   CollisionSample ground{};
+   if(g_surfaceSampler.Sample(p.x,p.y,p.z,ground)){
+    CVector grounded(ground.position.x,ground.position.y,ground.position.z);
+    if(g_haveVehiclePos){
+     float d=Distance2D(grounded,g_lastVehiclePos);g_vehicleCarry+=d;
+     if(g_vehicleCarry>=.45f){
+      g_snow->StampSegment({g_lastVehiclePos.x,g_lastVehiclePos.y,g_lastVehiclePos.z},{grounded.x,grounded.y,grounded.z},
+        .22f,g_config.snow.vehicleRadius,g_config.snow.vehicleCompression);
+      g_vehicleCarry=0;
+     }
     }
+    g_lastVehiclePos=grounded;g_haveVehiclePos=true;g_vehicleSurfaceWarned=false;
+   }else{
+    g_haveVehiclePos=false;
+    if(!g_vehicleSurfaceWarned){LogWrite(LogLevel::Warning,"surface","Vehicle ground collision sample unavailable; wheel-track stamping paused");g_vehicleSurfaceWarned=true;}
    }
-   g_lastVehiclePos=p;g_haveVehiclePos=true;
   }else g_haveVehiclePos=false;
   const CVector anchor=g_havePlayerPos?g_lastPlayerPos:(g_haveVehiclePos?g_lastVehiclePos:CVector{});
   g_weather.SetLevel(g_config.snowfall);
