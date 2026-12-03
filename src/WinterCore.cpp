@@ -217,10 +217,7 @@ namespace {
    v.objVertex.y=source.position.y;
    v.objVertex.z=source.position.z;
    v.objNormal.x=0.0f;v.objNormal.y=0.0f;v.objNormal.z=1.0f;
-   v.color.red=static_cast<RwUInt8>((source.color>>16)&0xFF);
-   v.color.green=static_cast<RwUInt8>((source.color>>8)&0xFF);
-   v.color.blue=static_cast<RwUInt8>(source.color&0xFF);
-   v.color.alpha=static_cast<RwUInt8>((source.color>>24)&0xFF);
+   v.color=static_cast<RwUInt32>(source.color);
    v.u=0.0f;v.v=0.0f;
    g_renderVertices.push_back(v);
   }
