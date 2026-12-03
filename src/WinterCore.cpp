@@ -68,8 +68,8 @@ namespace {
    g_lastVehiclePos=p;g_haveVehiclePos=true;
   }else g_haveVehiclePos=false;
 
-  CVector camera=TheCamera.GetPosition();
-  g_weather.Update(dt,{camera.x,camera.y,camera.z});
+  const CVector anchor=g_havePlayerPos?g_lastPlayerPos:(g_haveVehiclePos?g_lastVehiclePos:CVector{});
+  g_weather.Update(dt,{anchor.x,anchor.y,anchor.z});
  }
 }
 BOOL APIENTRY DllMain(HMODULE hModule,DWORD reason,LPVOID){
