@@ -3,6 +3,7 @@
 #include <cstdio>
 #include <ctime>
 #include <string>
+#include <cstring>
 namespace wintercore {
 namespace {
  FILE* g_file=nullptr;
@@ -33,9 +34,20 @@ void LogInit(const std::string& dir){
  if(g_file){fclose(g_file);g_file=nullptr;}
  g_path=dir+"WinterCore.log";
  g_file=OpenAppend(g_path);
+ if(!g_file){
+  char tempPath[MAX_PATH]{};
+  const DWORD length=GetTempPathA(MAX_PATH,tempPath);
+  const char name[]="WinterCore.log";
+  if(length>0&&length+sizeof(name)<=MAX_PATH){
+   std::memcpy(tempPath+length,name,sizeof(name));
+   g_path=tempPath;
+   g_file=OpenAppend(g_path);
+  }
+ }
  if(g_file){
   SYSTEMTIME t;GetLocalTime(&t);
   fprintf(g_file,"\n[%04u-%02u-%02u %02u:%02u:%02u] --- WinterCore session start ---\n",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute,t.wSecond);
+  fprintf(g_file,"[INFO] [logger] Log file: %s\n",g_path.c_str());
   fflush(g_file);
  }
  LeaveCriticalSection(&g_lock);
