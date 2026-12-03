@@ -46,9 +46,12 @@ namespace {
  bool g_timecycleSaved=false;
  int g_menuSelected=0;
  bool g_leftWasDown=false,g_rightWasDown=false;
+ bool g_cursorVisible=false,g_mouseWasDown=false,g_sliderDirty=false;
+ int g_dragSlider=0;
+ unsigned int g_lastMeshDiagnosticAt=0;
 
  struct Flake { float x,y,speed,size,phase; };
- Flake g_flakes[180]{};
+ Flake g_flakes[240]{};
  bool g_flakesReady=false;
  unsigned int g_rng=0x6D2B79F5u;
  unsigned int Rand(){g_rng^=g_rng<<13;g_rng^=g_rng>>17;g_rng^=g_rng<<5;return g_rng;}
@@ -68,11 +71,62 @@ namespace {
   bool down=(GetAsyncKeyState(key)&0x8000)!=0;
   bool pressed=down&&!wasDown;wasDown=down;return pressed;
  }
+ void SetMenuCursorVisible(bool visible){
+  if(visible){
+   if(!g_cursorVisible){
+    int count=ShowCursor(TRUE);
+    for(int i=0;count<0&&i<16;++i)count=ShowCursor(TRUE);
+    g_cursorVisible=true;
+   }
+   SetCursor(LoadCursor(nullptr,IDC_ARROW));
+  }else if(g_cursorVisible){
+   int count=ShowCursor(FALSE);
+   for(int i=0;count>=0&&i<16;++i)count=ShowCursor(FALSE);
+   g_cursorVisible=false;
+  }
+ }
+ bool ReadMenuMouse(float& x,float& y){
+  HWND window=GetForegroundWindow();
+  if(!window)return false;
+  DWORD processId=0;
+  GetWindowThreadProcessId(window,&processId);
+  if(processId!=GetCurrentProcessId())return false;
+  RECT client{};
+  if(!GetClientRect(window,&client))return false;
+  const int width=client.right-client.left,height=client.bottom-client.top;
+  if(width<=0||height<=0)return false;
+  POINT point{};
+  if(!GetCursorPos(&point)||!ScreenToClient(window,&point))return false;
+  x=float(point.x)*float(std::max(640,RsGlobal.maximumWidth))/float(width);
+  y=float(point.y)*float(std::max(480,RsGlobal.maximumHeight))/float(height);
+  return true;
+ }
+ bool Hit(float px,float py,float x,float y,float w,float h){
+  return px>=x&&px<=x+w&&py>=y&&py<=y+h;
+ }
+ void DrawUiRect(float x,float y,float w,float h,const CRGBA& color){
+  CSprite2d::DrawRect(CRect(x,y,x+w,y+h),color);
+ }
+ void DrawUiText(float x,float y,const char* value,const CRGBA& color,float scale=.28f){
+  CFont::SetColor(color);
+  CFont::SetScale(scale,.78f);
+  CFont::SetFontStyle(FONT_SUBTITLES);
+  CFont::SetProportional(true);
+  CFont::SetDropShadowPosition(1);
+  CFont::SetOrientation(ALIGN_LEFT);
+  CFont::PrintString(x,y,value);
+ }
+ void SaveUiSettings(){
+  g_config.enabled=g_enabled;
+  if(g_snow)g_snow->SetConfig(g_config.snow);
+  if(!SaveConfig(ConfigPath(),g_config))LogWrite(LogLevel::Error,"config","Failed to save settings from mouse GUI");
+  else LogWrite(LogLevel::Info,"config","Mouse GUI settings saved");
+ }
  void InitFlakes(){
   if(g_flakesReady)return;
   float w=float(std::max(640,RsGlobal.maximumWidth));
   float h=float(std::max(480,RsGlobal.maximumHeight));
-  for(auto&f:g_flakes){f.x=Rand01()*w;f.y=Rand01()*h;f.speed=28.f+Rand01()*62.f;f.size=.7f+Rand01()*1.5f;f.phase=Rand01()*6.28f;}
+  for(auto&f:g_flakes){f.x=Rand01()*w;f.y=Rand01()*h;f.speed=28.f+Rand01()*62.f;f.size=1.1f+Rand01()*2.2f;f.phase=Rand01()*6.28f;}
   g_flakesReady=true;
  }
  void Initialize(){
@@ -120,15 +174,16 @@ namespace {
  
  void RebuildWorldSnow(const CVector& anchor){
   SurfaceMeshConfig cfg;
-  cfg.cellSize=1.5f;
+  cfg.cellSize=0.85f;
   cfg.maxDistance=18.0f;
-  cfg.lift=0.022f;
-  cfg.maxQuads=460;
+  cfg.lift=0.025f;
+  cfg.maxQuads=1800;
   g_meshBuilder.SetConfig(cfg);
 
   // Adjacent quads share sample points. Cache them so each grid corner needs only one raycast.
   std::unordered_map<std::uint64_t,float> heights;
   heights.reserve(900);
+  unsigned int validSamples=0,failedSamples=0;
   auto sample=[&](float x,float y,float& z)->bool{
    const std::int32_t qx=static_cast<std::int32_t>(std::lround(x*100.0f));
    const std::int32_t qy=static_cast<std::int32_t>(std::lround(y*100.0f));
@@ -141,9 +196,11 @@ namespace {
    }
    CollisionSample hit{};
    if(!g_surfaceSampler.Sample(x,y,anchor.z,hit)){
+    ++failedSamples;
     heights.emplace(key,std::numeric_limits<float>::quiet_NaN());
     return false;
    }
+   ++validSamples;
    heights.emplace(key,hit.position.z);
    z=hit.position.z;
    return true;
@@ -158,7 +215,10 @@ namespace {
    v.objVertex.y=source.position.y;
    v.objVertex.z=source.position.z;
    v.objNormal.x=0.0f;v.objNormal.y=0.0f;v.objNormal.z=1.0f;
-   v.color=source.color;
+   v.color.red=static_cast<RwUInt8>((source.color>>16)&0xFF);
+   v.color.green=static_cast<RwUInt8>((source.color>>8)&0xFF);
+   v.color.blue=static_cast<RwUInt8>(source.color&0xFF);
+   v.color.alpha=static_cast<RwUInt8>((source.color>>24)&0xFF);
    v.u=0.0f;v.v=0.0f;
    g_renderVertices.push_back(v);
   }
@@ -166,33 +226,41 @@ namespace {
   g_meshReady=!g_surfaceMesh.indices.empty()&&!g_renderVertices.empty();
   g_meshBuildAt=CTimer::m_snTimeInMilliseconds;
   g_meshAttempted=true;
-  if(g_meshReady&&!g_surfaceBuildLogged){
-   char message[128];
-   std::snprintf(message,sizeof(message),"World snow mesh created: %u quads, %u sampled points",
-      static_cast<unsigned>(g_surfaceMesh.indices.size()/6),
-      static_cast<unsigned>(heights.size()));
-   LogWrite(LogLevel::Info,"render",message);
-   g_surfaceBuildLogged=true;
+  const unsigned int now=CTimer::m_snTimeInMilliseconds;
+  if((g_meshReady&&!g_surfaceBuildLogged)||(!g_meshReady&&now-g_lastMeshDiagnosticAt>=5000u)){
+   char message[192];
+   std::snprintf(message,sizeof(message),"Snow surface mesh: ready=%u quads=%u samples_ok=%u samples_missed=%u cells=%u",
+      g_meshReady?1u:0u,static_cast<unsigned>(g_surfaceMesh.indices.size()/6),validSamples,failedSamples,
+      static_cast<unsigned>(g_snow->CellCount()));
+   LogWrite(g_meshReady?LogLevel::Info:LogLevel::Warning,"render",message);
+   g_lastMeshDiagnosticAt=now;
+   if(g_meshReady)g_surfaceBuildLogged=true;
   }
  }
 
  void DrawWorldSnow(){
   if(!g_enabled||!g_meshReady||g_renderVertices.empty()||g_surfaceMesh.indices.empty())return;
   RwRaster* oldRaster=nullptr;
-  RwBool oldAlpha=FALSE,oldZWrite=TRUE;
+  RwBool oldAlpha=FALSE,oldZWrite=TRUE,oldZTest=TRUE;
+  RwCullMode oldCull=rwCULLMODECULLBACK;
   RwBlendFunction oldSrc=rwBLENDSRCALPHA,oldDst=rwBLENDINVSRCALPHA;
   const bool haveRaster=RwRenderStateGet(rwRENDERSTATETEXTURERASTER,&oldRaster)!=FALSE;
   const bool haveAlpha=RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE,&oldAlpha)!=FALSE;
   const bool haveZWrite=RwRenderStateGet(rwRENDERSTATEZWRITEENABLE,&oldZWrite)!=FALSE;
+  const bool haveZTest=RwRenderStateGet(rwRENDERSTATEZTESTENABLE,&oldZTest)!=FALSE;
+  const bool haveCull=RwRenderStateGet(rwRENDERSTATECULLMODE,&oldCull)!=FALSE;
   const bool haveSrc=RwRenderStateGet(rwRENDERSTATESRCBLEND,&oldSrc)!=FALSE;
   const bool haveDst=RwRenderStateGet(rwRENDERSTATEDESTBLEND,&oldDst)!=FALSE;
 
   RwRaster* noRaster=nullptr;
-  RwBool alpha=TRUE,zWrite=FALSE;
+  RwBool alpha=TRUE,zWrite=FALSE,zTest=TRUE;
+  RwCullMode cull=rwCULLMODECULLNONE;
   RwBlendFunction src=rwBLENDSRCALPHA,dst=rwBLENDINVSRCALPHA;
   RwRenderStateSet(rwRENDERSTATETEXTURERASTER,&noRaster);
   RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,&alpha);
   RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,&zWrite);
+  RwRenderStateSet(rwRENDERSTATEZTESTENABLE,&zTest);
+  RwRenderStateSet(rwRENDERSTATECULLMODE,&cull);
   RwRenderStateSet(rwRENDERSTATESRCBLEND,&src);
   RwRenderStateSet(rwRENDERSTATEDESTBLEND,&dst);
 
@@ -212,6 +280,8 @@ namespace {
   if(haveRaster)RwRenderStateSet(rwRENDERSTATETEXTURERASTER,&oldRaster);
   if(haveAlpha)RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,&oldAlpha);
   if(haveZWrite)RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,&oldZWrite);
+  if(haveZTest)RwRenderStateSet(rwRENDERSTATEZTESTENABLE,&oldZTest);
+  if(haveCull)RwRenderStateSet(rwRENDERSTATECULLMODE,&oldCull);
   if(haveSrc)RwRenderStateSet(rwRENDERSTATESRCBLEND,&oldSrc);
   if(haveDst)RwRenderStateSet(rwRENDERSTATEDESTBLEND,&oldDst);
  }
@@ -221,7 +291,7 @@ namespace {
   InitFlakes();
   const float w=float(std::max(640,RsGlobal.maximumWidth));
   const float h=float(std::max(480,RsGlobal.maximumHeight));
-  int count=g_config.snowfall==SnowfallLevel::Light?55:(g_config.snowfall==SnowfallLevel::Medium?105:165);
+  int count=g_config.snowfall==SnowfallLevel::Light?85:(g_config.snowfall==SnowfallLevel::Medium?155:230);
   const float dt=std::clamp(CTimer::ms_fTimeStep/50.0f,0.0f,0.08f);
   for(int i=0;i<count;++i){
    auto&f=g_flakes[i];
@@ -232,34 +302,105 @@ namespace {
    if(f.x<-3.0f)f.x=w+3.0f;
    const unsigned char a=static_cast<unsigned char>(125+Rand()%90);
    const float sz=f.size;
-   CSprite2d::DrawRect(CRect(f.x,f.y,f.x+sz,f.y+sz),CRGBA(225,235,248,a));
+   CSprite2d::DrawRect(CRect(f.x,f.y,f.x+sz,f.y+sz),CRGBA(236,243,250,a));
+   if(sz>2.65f){const float arm=sz*.62f;CSprite2d::DrawRect(CRect(f.x+sz*.42f,f.y-arm*.18f,f.x+sz*.58f,f.y+sz+arm*.18f),CRGBA(236,243,250,static_cast<unsigned char>(a*.72f)));}
   }
  }
  void DrawMenu(){
-  if(!g_menuOpen)return;
-  const float x=32.0f,y=90.0f;
-  CFont::SetBackground(true,false);
-  CFont::SetBackgroundColor(CRGBA(8,14,24,210));
-  CFont::SetScale(.32f,.85f);
-  CFont::SetFontStyle(FONT_GOTHIC);
-  CFont::SetProportional(true);
-  CFont::SetDropShadowPosition(1);
-  CFont::SetColor(CRGBA(225,238,255,255));
-  CFont::SetOrientation(ALIGN_LEFT);
-  CFont::SetWrapx(520.0f);
-  CFont::PrintString(x,y,"WINTERCORE  |  F12 - CLOSE");
-  CFont::SetColor(CRGBA(130,190,255,255));
-  CFont::PrintString(x,y+24,"UP/DOWN: SELECT   LEFT/RIGHT: ADJUST");
-  CFont::SetColor(CRGBA(235,240,248,255));
-  char line[128];
-  std::snprintf(line,sizeof(line),"%s Effect: %s",g_menuSelected==0?">":" ",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
-  const char*levels[]={"Off","Light","Medium","Heavy"};
-  std::snprintf(line,sizeof(line),"%s Visual snowfall: %s",g_menuSelected==1?">":" ",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
-  std::snprintf(line,sizeof(line),"%s Blue Winter: %s",g_menuSelected==2?">":" ",g_config.blueWinter?"ON":"OFF");CFont::PrintString(x,y+102,line);
-  std::snprintf(line,sizeof(line),"%s Footprints/tracks: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);
-  std::snprintf(line,sizeof(line),"%s Static snow height: %.2f m",g_menuSelected==4?">":" ",g_config.snow.maxDepth);CFont::PrintString(x,y+150,line);
-  CFont::SetColor(CRGBA(160,190,220,220));
-  CFont::PrintString(x,y+178,"Manual snow depth - weather does not change it.");
+  if(!g_menuOpen){
+   SetMenuCursorVisible(false);
+   g_mouseWasDown=false;g_dragSlider=0;
+   return;
+  }
+  SetMenuCursorVisible(true);
+  float mx=-1000.0f,my=-1000.0f;
+  const bool haveMouse=ReadMenuMouse(mx,my);
+  const bool mouseDown=(GetAsyncKeyState(VK_LBUTTON)&0x8000)!=0;
+  const bool mousePressed=mouseDown&&!g_mouseWasDown;
+  const bool mouseReleased=!mouseDown&&g_mouseWasDown;
+  g_mouseWasDown=mouseDown;
+
+  const float px=24.0f,py=24.0f,pw=438.0f,ph=420.0f;
+  const float rowX=px+14.0f,rowW=pw-28.0f;
+  bool changed=false;
+  if(KeyPressed(VK_ESCAPE,g_escWasDown)){g_menuOpen=false;SetMenuCursorVisible(false);return;}
+
+  auto over=[&](float x,float y,float w,float h){return haveMouse&&Hit(mx,my,x,y,w,h);};
+  const float row0=py+70.0f,row1=py+106.0f,row2=py+142.0f;
+  const float depthY=py+178.0f,rateY=py+224.0f;
+  const float tracksY=py+270.0f,blueY=py+306.0f,clearY=py+342.0f,closeY=py+378.0f;
+  const float sliderX=px+218.0f,sliderW=188.0f;
+  if(mousePressed){
+   if(over(rowX,row0,rowW,31.0f)){g_enabled=!g_enabled;changed=true;}
+   else if(over(rowX,row1,rowW,31.0f)){
+    g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);changed=true;
+   }else if(over(rowX,row2,rowW,31.0f)){g_config.snow.accumulationEnabled=!g_config.snow.accumulationEnabled;changed=true;}
+   else if(over(sliderX,depthY+23.0f,sliderW,13.0f)){g_dragSlider=1;g_sliderDirty=true;}
+   else if(over(sliderX,rateY+23.0f,sliderW,13.0f)){g_dragSlider=2;g_sliderDirty=true;}
+   else if(over(rowX,tracksY,rowW,31.0f)){g_config.tracks=!g_config.tracks;changed=true;}
+   else if(over(rowX,blueY,rowW,31.0f)){g_config.blueWinter=!g_config.blueWinter;changed=true;}
+   else if(over(rowX,clearY,rowW,31.0f)){
+    if(g_snow)g_snow->Clear();
+    g_havePlayerPos=g_haveVehiclePos=false;g_meshAttempted=false;g_meshReady=false;
+    LogWrite(LogLevel::Info,"snowfield","Snow tracks cleared from mouse GUI");
+   }else if(over(rowX,closeY,rowW,30.0f)){
+    g_menuOpen=false;SetMenuCursorVisible(false);
+   }
+  }
+  if(mouseDown&&g_dragSlider!=0&&haveMouse){
+   const float t=std::clamp((mx-sliderX)/sliderW,0.0f,1.0f);
+   if(g_dragSlider==1)g_config.snow.maxDepth=.03f+t*.32f;
+   else g_config.snow.accumulationPerSecond=.00005f+t*.00245f;
+   changed=true;g_sliderDirty=true;
+  }
+  if(mouseReleased){
+   if(g_sliderDirty){changed=true;g_sliderDirty=false;}
+   g_dragSlider=0;
+  }
+  if(changed)SaveUiSettings();
+
+  CFont::SetBackground(false,false);
+  DrawUiRect(px+4.0f,py+5.0f,pw,ph,CRGBA(0,0,0,125));
+  DrawUiRect(px,py,pw,ph,CRGBA(7,13,22,238));
+  DrawUiRect(px,py,pw,48.0f,CRGBA(20,39,62,250));
+  DrawUiRect(px,py+46.0f,pw,2.0f,CRGBA(104,177,235,255));
+  DrawUiText(px+16.0f,py+12.0f,"WINTERCORE  |  SETTINGS",CRGBA(238,246,255,255),.34f);
+  DrawUiText(px+16.0f,py+31.0f,"F12: SHOW / HIDE     CLICK TO CHANGE     DRAG SLIDERS",CRGBA(143,190,228,255),.19f);
+
+  auto drawRow=[&](float y,const char* label,const char* value,bool hot){
+   DrawUiRect(rowX,y,rowW,31.0f,hot?CRGBA(34,66,94,245):CRGBA(17,29,43,238));
+   DrawUiText(rowX+10.0f,y+8.0f,label,CRGBA(222,232,244,255),.25f);
+   DrawUiText(rowX+rowW-125.0f,y+8.0f,value,hot?CRGBA(151,213,255,255):CRGBA(176,207,232,255),.25f);
+  };
+  char value[64]{};
+  drawRow(row0,"Snow effect",g_enabled?"ON":"OFF",over(rowX,row0,rowW,31.0f));
+  const char*levels[]={"OFF","LIGHT","MEDIUM","HEAVY"};
+  drawRow(row1,"Snowfall intensity",levels[static_cast<int>(g_config.snowfall)],over(rowX,row1,rowW,31.0f));
+  drawRow(row2,"Ground snow build-up",g_config.snow.accumulationEnabled?"ON":"OFF",over(rowX,row2,rowW,31.0f));
+
+  DrawUiRect(rowX,depthY,rowW,42.0f,CRGBA(17,29,43,238));
+  DrawUiText(rowX+10.0f,depthY+5.0f,"Maximum snow layer",CRGBA(222,232,244,255),.24f);
+  std::snprintf(value,sizeof(value),"%.0f cm",g_config.snow.maxDepth*100.0f);
+  DrawUiText(sliderX+sliderW+10.0f,depthY+5.0f,value,CRGBA(176,207,232,255),.23f);
+  DrawUiRect(sliderX,depthY+26.0f,sliderW,6.0f,CRGBA(55,72,88,255));
+  const float depthT=std::clamp((g_config.snow.maxDepth-.03f)/.32f,0.0f,1.0f);
+  DrawUiRect(sliderX,depthY+26.0f,sliderW*depthT,6.0f,CRGBA(107,185,246,255));
+  DrawUiRect(sliderX+sliderW*depthT-4.0f,depthY+22.0f,8.0f,14.0f,CRGBA(225,241,255,255));
+
+  DrawUiRect(rowX,rateY,rowW,42.0f,CRGBA(17,29,43,238));
+  DrawUiText(rowX+10.0f,rateY+5.0f,"Accumulation speed",CRGBA(222,232,244,255),.24f);
+  std::snprintf(value,sizeof(value),"%.1f cm/min",g_config.snow.accumulationPerSecond*6000.0f);
+  DrawUiText(sliderX+sliderW+10.0f,rateY+5.0f,value,CRGBA(176,207,232,255),.23f);
+  DrawUiRect(sliderX,rateY+26.0f,sliderW,6.0f,CRGBA(55,72,88,255));
+  const float rateT=std::clamp((g_config.snow.accumulationPerSecond-.00005f)/.00245f,0.0f,1.0f);
+  DrawUiRect(sliderX,rateY+26.0f,sliderW*rateT,6.0f,CRGBA(107,185,246,255));
+  DrawUiRect(sliderX+sliderW*rateT-4.0f,rateY+22.0f,8.0f,14.0f,CRGBA(225,241,255,255));
+
+  drawRow(tracksY,"Footprints and tire tracks",g_config.tracks?"ON":"OFF",over(rowX,tracksY,rowW,31.0f));
+  drawRow(blueY,"Blue winter color grade",g_config.blueWinter?"ON":"OFF",over(rowX,blueY,rowW,31.0f));
+  drawRow(clearY,"Clear footprints / tire tracks","RESET",over(rowX,clearY,rowW,31.0f));
+  DrawUiRect(rowX,closeY,rowW,30.0f,over(rowX,closeY,rowW,30.0f)?CRGBA(49,102,148,255):CRGBA(26,53,78,255));
+  DrawUiText(rowX+rowW*.5f-42.0f,closeY+8.0f,"SAVE  &  CLOSE",CRGBA(245,249,255,255),.25f);
   CFont::SetBackground(false,false);
  }
  void OnWorldDraw(){
@@ -291,33 +432,16 @@ namespace {
   }
   if(!g_snow)return;
   if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
-  if(g_menuOpen){
-   bool configChanged=false;
-   if(KeyPressed(VK_UP,g_upWasDown))g_menuSelected=(g_menuSelected+4)%5;
-   if(KeyPressed(VK_DOWN,g_downWasDown))g_menuSelected=(g_menuSelected+1)%5;
-   if(KeyPressed(VK_ESCAPE,g_escWasDown))g_menuOpen=false;
-   if(KeyPressed(VK_RETURN,g_enterWasDown)){
-    if(g_menuSelected==0)g_enabled=!g_enabled;
-    else if(g_menuSelected==1)g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
-    else if(g_menuSelected==2)g_config.blueWinter=!g_config.blueWinter;
-    else if(g_menuSelected==3)g_config.tracks=!g_config.tracks;
-    configChanged=true;
-   }
-   if(KeyPressed(VK_LEFT,g_leftWasDown)&&g_menuSelected==4){g_config.snow.maxDepth=std::max(0.0f,g_config.snow.maxDepth-0.01f);configChanged=true;}
-   if(KeyPressed(VK_RIGHT,g_rightWasDown)&&g_menuSelected==4){g_config.snow.maxDepth=std::min(0.35f,g_config.snow.maxDepth+0.01f);configChanged=true;}
-   if(configChanged){
-    g_snow->SetConfig(g_config.snow);
-    g_config.enabled=g_enabled;
-    if(!SaveConfig(ConfigPath(),g_config))LogWrite(LogLevel::Error,"config","Failed to save WinterCore.ini");
-    else LogWrite(LogLevel::Info,"config","Settings saved");
-   }
-  }else{
-   g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=g_leftWasDown=g_rightWasDown=false;
-  }
+  if(!g_menuOpen)g_escWasDown=false;
   ApplyWinterTimecycle();
   if(!g_enabled)return;
   const float dt=std::clamp(CTimer::ms_fTimeStep/50.0f,0.0f,.1f);
   g_snow->Update(dt);
+  if(g_config.snow.accumulationEnabled&&g_config.snowfall!=SnowfallLevel::Off){
+   float snowfallMultiplier=g_config.snowfall==SnowfallLevel::Light?0.35f:
+      (g_config.snowfall==SnowfallLevel::Medium?1.0f:1.85f);
+   g_snow->Accumulate(dt,g_config.snow.accumulationPerSecond*snowfallMultiplier);
+  }
   CPed* ped=FindPlayerPed();
   if(ped){
    CVector p=ped->GetPosition();
