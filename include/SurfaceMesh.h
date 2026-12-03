@@ -2,6 +2,8 @@
 #include "SnowField.h"
 #include <vector>
 #include <cstdint>
+#include <algorithm>
+#include <cmath>
 namespace wintercore {
 struct SurfaceVertex { Vec3 position; std::uint32_t color; };
 struct SurfaceMeshConfig {
