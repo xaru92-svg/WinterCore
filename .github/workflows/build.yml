@@ -29,6 +29,7 @@ jobs:
         shell: cmd
         run: |
           set PLUGIN_SDK_DIR=%GITHUB_WORKSPACE%\plugin-sdk
+          echo PLUGIN_SDK_DIR=%GITHUB_WORKSPACE%\plugin-sdk>>%GITHUB_ENV%
           call "%PLUGIN_SDK_DIR%\tools\generate\Visual Studio.bat"
 
       - name: Build Plugin-SDK GTA SA library
