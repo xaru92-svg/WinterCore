@@ -24,7 +24,7 @@ namespace {
  float g_playerCarry=0.0f,g_vehicleCarry=0.0f;
  bool g_menuKeyWasDown=false,g_upWasDown=false,g_downWasDown=false,g_enterWasDown=false,g_escWasDown=false;
  float g_savedAmbientBlue=0.0f,g_savedAmbientGreen=0.0f,g_savedAmbientRed=0.0f;
- bool g_timecycleSaved=false;
+ bool g_timecycleSaved=false;\n int g_menuSelected=0;
 
  struct Flake { float x,y,speed,size,phase; };
  Flake g_flakes[180]{};
@@ -111,11 +111,11 @@ namespace {
   CFont::PrintString(x,y+24,"UP/DOWN: SELECT   ENTER: CHANGE");
   CFont::SetColor(CRGBA(235,240,248,255));
   char line[128];
-  std::snprintf(line,sizeof(line),"Snow effect: %s",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
+  std::snprintf(line,sizeof(line),"%s Snow effect: %s",g_menuSelected==0?">":" ",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
   const char*levels[]={"Off","Light","Medium","Heavy"};
-  std::snprintf(line,sizeof(line),"Snowfall: %s",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
-  std::snprintf(line,sizeof(line),"Blue Winter: %s",g_config.blueWinter?"ON":"OFF");CFont::PrintString(x,y+102,line);
-  std::snprintf(line,sizeof(line),"Tracks simulation: %s",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);
+  std::snprintf(line,sizeof(line),"%s Snowfall: %s",g_menuSelected==1?">":" ",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
+  std::snprintf(line,sizeof(line),"%s Blue Winter: %s",g_menuSelected==2?">":" ",g_config.blueWinter?"ON":"OFF");CFont::PrintString(x,y+102,line);
+  std::snprintf(line,sizeof(line),"%s Tracks simulation: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);
   CFont::SetBackground(false,false);
  }
  void OnDraw(){
