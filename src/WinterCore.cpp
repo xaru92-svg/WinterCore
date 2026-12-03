@@ -6,6 +6,12 @@
 #include <string>
 #include <algorithm>
 #include <cstdio>
+#include <cstdint>
+#include <limits>
+#include <unordered_map>
+#include <vector>
+#include <rwcore.h>
+#include <rwplcore.h>
 #include "CFont.h"
 #include "CSprite2d.h"
 #include "CTimeCycle.h"
@@ -20,6 +26,12 @@ namespace {
  std::unique_ptr<SnowField> g_snow;
  SnowWeather g_weather;
  GameSurfaceSampler g_surfaceSampler;
+ SurfaceMeshBuilder g_meshBuilder;
+ SurfaceMesh g_surfaceMesh;
+ std::vector<RwIm3DVertex> g_renderVertices;
+ CVector g_meshCenter{};
+ bool g_meshReady=false,g_meshAttempted=false,g_surfaceBuildLogged=false,g_renderWarningLogged=false;
+ unsigned int g_meshBuildAt=0;
  bool g_drawLogged=false,g_playerSurfaceWarned=false,g_vehicleSurfaceWarned=false;
  RuntimeConfig g_config;
  bool g_initialized=false,g_enabled=true,g_menuOpen=false;
@@ -92,6 +104,105 @@ namespace {
    CTimeCycle::m_BrightnessAddedToAmbientRed=g_savedAmbientRed;
   }
  }
+ 
+ void RebuildWorldSnow(const CVector& anchor){
+  SurfaceMeshConfig cfg;
+  cfg.cellSize=1.5f;
+  cfg.maxDistance=18.0f;
+  cfg.lift=0.022f;
+  cfg.maxQuads=460;
+  g_meshBuilder.SetConfig(cfg);
+
+  // Adjacent quads share sample points. Cache them so each grid corner needs only one raycast.
+  std::unordered_map<std::uint64_t,float> heights;
+  heights.reserve(900);
+  auto sample=[&](float x,float y,float& z)->bool{
+   const std::int32_t qx=static_cast<std::int32_t>(std::lround(x*100.0f));
+   const std::int32_t qy=static_cast<std::int32_t>(std::lround(y*100.0f));
+   const std::uint64_t key=(std::uint64_t(static_cast<std::uint32_t>(qx))<<32)|
+                            std::uint32_t(qy);
+   const auto found=heights.find(key);
+   if(found!=heights.end()){
+    if(!std::isfinite(found->second))return false;
+    z=found->second;return true;
+   }
+   CollisionSample hit{};
+   if(!g_surfaceSampler.Sample(x,y,anchor.z,hit)){
+    heights.emplace(key,std::numeric_limits<float>::quiet_NaN());
+    return false;
+   }
+   heights.emplace(key,hit.position.z);
+   z=hit.position.z;
+   return true;
+  };
+
+  g_meshBuilder.Build({anchor.x,anchor.y,anchor.z},*g_snow,sample,g_surfaceMesh);
+  g_renderVertices.clear();
+  g_renderVertices.reserve(g_surfaceMesh.vertices.size());
+  for(const auto& source:g_surfaceMesh.vertices){
+   RwIm3DVertex v{};
+   v.objVertex.x=source.position.x;
+   v.objVertex.y=source.position.y;
+   v.objVertex.z=source.position.z;
+   v.objNormal.x=0.0f;v.objNormal.y=0.0f;v.objNormal.z=1.0f;
+   v.color=source.color;
+   v.u=0.0f;v.v=0.0f;
+   g_renderVertices.push_back(v);
+  }
+  g_meshCenter=anchor;
+  g_meshReady=!g_surfaceMesh.indices.empty()&&!g_renderVertices.empty();
+  g_meshBuildAt=CTimer::m_snTimeInMilliseconds;
+  g_meshAttempted=true;
+  if(g_meshReady&&!g_surfaceBuildLogged){
+   char message[128];
+   std::snprintf(message,sizeof(message),"World snow mesh created: %u quads, %u sampled points",
+      static_cast<unsigned>(g_surfaceMesh.indices.size()/6),
+      static_cast<unsigned>(heights.size()));
+   LogWrite(LogLevel::Info,"render",message);
+   g_surfaceBuildLogged=true;
+  }
+ }
+
+ void DrawWorldSnow(){
+  if(!g_enabled||!g_meshReady||g_renderVertices.empty()||g_surfaceMesh.indices.empty())return;
+  RwRaster* oldRaster=nullptr;
+  RwBool oldAlpha=FALSE,oldZWrite=TRUE;
+  RwBlendFunction oldSrc=rwBLENDSRCALPHA,oldDst=rwBLENDINVSRCALPHA;
+  const bool haveRaster=RwRenderStateGet(rwRENDERSTATETEXTURERASTER,&oldRaster)!=FALSE;
+  const bool haveAlpha=RwRenderStateGet(rwRENDERSTATEVERTEXALPHAENABLE,&oldAlpha)!=FALSE;
+  const bool haveZWrite=RwRenderStateGet(rwRENDERSTATEZWRITEENABLE,&oldZWrite)!=FALSE;
+  const bool haveSrc=RwRenderStateGet(rwRENDERSTATESRCBLEND,&oldSrc)!=FALSE;
+  const bool haveDst=RwRenderStateGet(rwRENDERSTATEDESTBLEND,&oldDst)!=FALSE;
+
+  RwRaster* noRaster=nullptr;
+  RwBool alpha=TRUE,zWrite=FALSE;
+  RwBlendFunction src=rwBLENDSRCALPHA,dst=rwBLENDINVSRCALPHA;
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER,&noRaster);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,&alpha);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,&zWrite);
+  RwRenderStateSet(rwRENDERSTATESRCBLEND,&src);
+  RwRenderStateSet(rwRENDERSTATEDESTBLEND,&dst);
+
+  const RwUInt32 flags=rwIM3D_VERTEXXYZ|rwIM3D_VERTEXRGBA;
+  void* transformed=RwIm3DTransform(g_renderVertices.data(),
+      static_cast<RwUInt32>(g_renderVertices.size()),nullptr,flags);
+  if(transformed){
+   RwIm3DRenderIndexedPrimitive(rwPRIMTYPETRILIST,
+      reinterpret_cast<RwImVertexIndex*>(g_surfaceMesh.indices.data()),
+      static_cast<RwInt32>(g_surfaceMesh.indices.size()));
+   RwIm3DEnd();
+  }else if(!g_renderWarningLogged){
+   LogWrite(LogLevel::Warning,"render","RwIm3DTransform returned null; world snow mesh is not drawable");
+   g_renderWarningLogged=true;
+  }
+
+  if(haveRaster)RwRenderStateSet(rwRENDERSTATETEXTURERASTER,&oldRaster);
+  if(haveAlpha)RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE,&oldAlpha);
+  if(haveZWrite)RwRenderStateSet(rwRENDERSTATEZWRITEENABLE,&oldZWrite);
+  if(haveSrc)RwRenderStateSet(rwRENDERSTATESRCBLEND,&oldSrc);
+  if(haveDst)RwRenderStateSet(rwRENDERSTATEDESTBLEND,&oldDst);
+ }
+
  void DrawSnow(){
   if(!g_enabled||g_config.snowfall==SnowfallLevel::Off)return;
   InitFlakes();
@@ -141,6 +252,7 @@ namespace {
  void OnDraw(){
   if(!g_initialized)return;
   if(!g_drawLogged){LogWrite(LogLevel::Info,"render","Drawing callback is running");g_drawLogged=true;}
+  DrawWorldSnow();
   DrawSnow();
   DrawMenu();
  }
@@ -175,7 +287,6 @@ namespace {
   if(!g_enabled)return;
   const float dt=std::clamp(CTimer::ms_fTimeStep/50.0f,0.0f,.1f);
   g_snow->Update(dt);
-  if(!g_config.tracks){g_havePlayerPos=false;g_haveVehiclePos=false;return;}
   CPed* ped=FindPlayerPed();
   if(ped){
    CVector p=ped->GetPosition();
@@ -183,7 +294,7 @@ namespace {
    const bool onGround=g_surfaceSampler.Sample(p.x,p.y,p.z,ground);
    if(onGround){
     CVector grounded(ground.position.x,ground.position.y,ground.position.z);
-    if(g_havePlayerPos){
+    if(g_config.tracks&&g_havePlayerPos){
      float d=Distance2D(grounded,g_lastPlayerPos);g_playerCarry+=d;
      if(g_playerCarry>=.18f){
       g_snow->StampSegment({g_lastPlayerPos.x,g_lastPlayerPos.y,g_lastPlayerPos.z},{grounded.x,grounded.y,grounded.z},
@@ -203,7 +314,7 @@ namespace {
    CollisionSample ground{};
    if(g_surfaceSampler.Sample(p.x,p.y,p.z,ground)){
     CVector grounded(ground.position.x,ground.position.y,ground.position.z);
-    if(g_haveVehiclePos){
+    if(g_config.tracks&&g_haveVehiclePos){
      float d=Distance2D(grounded,g_lastVehiclePos);g_vehicleCarry+=d;
      if(g_vehicleCarry>=.45f){
       g_snow->StampSegment({g_lastVehiclePos.x,g_lastVehiclePos.y,g_lastVehiclePos.z},{grounded.x,grounded.y,grounded.z},
@@ -217,7 +328,15 @@ namespace {
     if(!g_vehicleSurfaceWarned){LogWrite(LogLevel::Warning,"surface","Vehicle ground collision sample unavailable; wheel-track stamping paused");g_vehicleSurfaceWarned=true;}
    }
   }else g_haveVehiclePos=false;
+  const bool haveAnchor=g_havePlayerPos||g_haveVehiclePos;
   const CVector anchor=g_havePlayerPos?g_lastPlayerPos:(g_haveVehiclePos?g_lastVehiclePos:CVector{});
+  if(haveAnchor){
+   const float moved=Distance2D(anchor,g_meshCenter);
+   const unsigned int now=CTimer::m_snTimeInMilliseconds;
+   if(!g_meshAttempted||moved>0.75f||now-g_meshBuildAt>=1500u)RebuildWorldSnow(anchor);
+  }else{
+   g_meshReady=false;g_meshAttempted=false;
+  }
   g_weather.SetLevel(g_config.snowfall);
   g_weather.Update(dt,{anchor.x,anchor.y,anchor.z});
  }
