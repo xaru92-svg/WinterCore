@@ -17,6 +17,7 @@ public:
  void StampSegment(const Vec3& from,const Vec3& to,float spacing,float radius,float compression);
  void Update(float dtSeconds);
  float DepthAt(const Vec3& p) const;
+ float MaxDepth() const noexcept { return cfg_.maxDepth; }
  std::size_t CellCount() const noexcept{return cells_.size();}
  void Clear();
 private:
