@@ -38,6 +38,7 @@ namespace {
  CVector g_lastPlayerPos{},g_lastVehiclePos{};
  bool g_havePlayerPos=false,g_haveVehiclePos=false;
  float g_playerCarry=0.0f,g_vehicleCarry=0.0f;
+ unsigned int g_playerStep=0;
  bool g_menuKeyWasDown=false,g_upWasDown=false,g_downWasDown=false,g_enterWasDown=false,g_escWasDown=false;
  float g_savedAmbientBlue=0.0f,g_savedAmbientGreen=0.0f,g_savedAmbientRed=0.0f;
  bool g_timecycleSaved=false;
@@ -295,11 +296,18 @@ namespace {
    if(onGround){
     CVector grounded(ground.position.x,ground.position.y,ground.position.z);
     if(g_config.tracks&&g_havePlayerPos){
-     float d=Distance2D(grounded,g_lastPlayerPos);g_playerCarry+=d;
-     if(g_playerCarry>=.18f){
-      g_snow->StampSegment({g_lastPlayerPos.x,g_lastPlayerPos.y,g_lastPlayerPos.z},{grounded.x,grounded.y,grounded.z},
-        .12f,g_config.snow.playerRadius,g_config.snow.playerCompression);
-      g_playerCarry=0;
+     const float dx=grounded.x-g_lastPlayerPos.x,dy=grounded.y-g_lastPlayerPos.y;
+     const float d=std::sqrt(dx*dx+dy*dy);
+     g_playerCarry+=d;
+     if(g_playerCarry>=.42f&&d>.001f){
+      // Alternating left/right foot impressions, offset perpendicular to the walking direction.
+      const float side=(g_playerStep++&1u)?-1.0f:1.0f;
+      const float offset=std::max(.04f,g_config.snow.playerRadius*.48f);
+      const Vec3 foot{grounded.x-(dy/d)*offset*side,
+                      grounded.y+(dx/d)*offset*side,grounded.z};
+      g_snow->Stamp(foot,std::max(.07f,g_config.snow.playerRadius*.52f),
+                    g_config.snow.playerCompression);
+      g_playerCarry=0.0f;
      }
     }
     g_lastPlayerPos=grounded;g_havePlayerPos=true;g_playerSurfaceWarned=false;
@@ -315,11 +323,21 @@ namespace {
    if(g_surfaceSampler.Sample(p.x,p.y,p.z,ground)){
     CVector grounded(ground.position.x,ground.position.y,ground.position.z);
     if(g_config.tracks&&g_haveVehiclePos){
-     float d=Distance2D(grounded,g_lastVehiclePos);g_vehicleCarry+=d;
-     if(g_vehicleCarry>=.45f){
-      g_snow->StampSegment({g_lastVehiclePos.x,g_lastVehiclePos.y,g_lastVehiclePos.z},{grounded.x,grounded.y,grounded.z},
-        .22f,g_config.snow.vehicleRadius,g_config.snow.vehicleCompression);
-      g_vehicleCarry=0;
+     const float dx=grounded.x-g_lastVehiclePos.x,dy=grounded.y-g_lastVehiclePos.y;
+     const float d=std::sqrt(dx*dx+dy*dy);
+     g_vehicleCarry+=d;
+     if(g_vehicleCarry>=.45f&&d>.001f){
+      // Stamp two narrow wheel paths instead of one wide center groove.
+      const float offset=std::max(.25f,g_config.snow.vehicleRadius*.82f);
+      const float nx=-dy/d,ny=dx/d;
+      const Vec3 prevLeft{g_lastVehiclePos.x+nx*offset,g_lastVehiclePos.y+ny*offset,g_lastVehiclePos.z};
+      const Vec3 prevRight{g_lastVehiclePos.x-nx*offset,g_lastVehiclePos.y-ny*offset,g_lastVehiclePos.z};
+      const Vec3 curLeft{grounded.x+nx*offset,grounded.y+ny*offset,grounded.z};
+      const Vec3 curRight{grounded.x-nx*offset,grounded.y-ny*offset,grounded.z};
+      const float tireRadius=std::max(.10f,g_config.snow.vehicleRadius*.24f);
+      g_snow->StampSegment(prevLeft,curLeft,.22f,tireRadius,g_config.snow.vehicleCompression);
+      g_snow->StampSegment(prevRight,curRight,.22f,tireRadius,g_config.snow.vehicleCompression);
+      g_vehicleCarry=0.0f;
      }
     }
     g_lastVehiclePos=grounded;g_haveVehiclePos=true;g_vehicleSurfaceWarned=false;
