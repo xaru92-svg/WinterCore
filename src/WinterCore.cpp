@@ -34,7 +34,7 @@ namespace {
  CVector g_meshCenter{};
  bool g_meshReady=false,g_meshAttempted=false,g_surfaceBuildLogged=false,g_renderWarningLogged=false;
  unsigned int g_meshBuildAt=0;
- bool g_drawLogged=false,g_playerSurfaceWarned=false,g_vehicleSurfaceWarned=false;
+ bool g_drawLogged=false,g_worldDrawLogged=false,g_processLogged=false,g_playerSurfaceWarned=false,g_vehicleSurfaceWarned=false;
  RuntimeConfig g_config;
  bool g_initialized=false,g_enabled=true,g_menuOpen=false;
  CVector g_lastPlayerPos{},g_lastVehiclePos{};
@@ -263,17 +263,32 @@ namespace {
   CFont::SetBackground(false,false);
  }
  void OnWorldDraw(){
+  Initialize();
   if(!g_initialized)return;
+  if(!g_worldDrawLogged){
+   LogWrite(LogLevel::Info,"callback","renderSceneEvent received");
+   g_worldDrawLogged=true;
+  }
   DrawWorldSnow();
  }
  void OnDraw(){
+  Initialize();
   if(!g_initialized)return;
-  if(!g_drawLogged){LogWrite(LogLevel::Info,"render","Drawing callback is running");g_drawLogged=true;}
+  // Accept the menu hotkey from the render callback too, as a fallback if gameProcessEvent is not reached.
+  if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
+  if(!g_drawLogged){
+   LogWrite(LogLevel::Info,"callback","drawingEvent received");
+   g_drawLogged=true;
+  }
   DrawSnow();
   DrawMenu();
  }
  void OnGameProcess(){
   Initialize();
+  if(!g_processLogged){
+   LogWrite(LogLevel::Info,"callback","gameProcessEvent received");
+   g_processLogged=true;
+  }
   if(!g_snow)return;
   if(KeyPressed(g_config.menuKey,g_menuKeyWasDown))g_menuOpen=!g_menuOpen;
   if(g_menuOpen){
