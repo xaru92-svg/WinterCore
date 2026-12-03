@@ -1,0 +1,60 @@
+name: WinterCore Win32 build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025-vs2026
+    steps:
+      - name: Checkout WinterCore
+        uses: actions/checkout@v4
+
+      - name: Checkout Plugin-SDK
+        uses: actions/checkout@v4
+        with:
+          repository: DK22Pac/plugin-sdk
+          path: plugin-sdk
+          submodules: recursive
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Generate Plugin-SDK solution
+        shell: cmd
+        run: |
+          set PLUGIN_SDK_DIR=%GITHUB_WORKSPACE%\plugin-sdk
+          call "%PLUGIN_SDK_DIR%\tools\generate\Visual Studio.bat"
+
+      - name: Build Plugin-SDK GTA SA library
+        shell: cmd
+        run: |
+          msbuild plugin-sdk\plugin.slnx /m /p:Configuration=Release /p:Platform="Mixed Platforms" /target:Plugin_SA /verbosity:minimal
+
+      - name: Build WinterCore ASI (Win32)
+        shell: cmd
+        run: |
+          msbuild WinterCore.sln /m /p:Configuration=Release /p:Platform=Win32 /p:PluginSdkDir="%GITHUB_WORKSPACE%\plugin-sdk" /verbosity:minimal
+
+      - name: Stage release files
+        shell: pwsh
+        run: |
+          if (!(Test-Path "bin/Release/WinterCore.asi")) { throw "WinterCore.asi was not produced" }
+          New-Item -ItemType Directory -Force -Path "release" | Out-Null
+          Copy-Item "bin/Release/WinterCore.asi" "release/"
+          Copy-Item "WinterCore.ini" "release/"
+          Copy-Item "README_RU.md" "release/"
+          Copy-Item "RENDERING_PERFORMANCE_RU.md" "release/"
+
+      - name: Upload WinterCore release
+        uses: actions/upload-artifact@v4
+        with:
+          name: WinterCore-Win32-Preview
+          path: release/*
+          if-no-files-found: error
+          retention-days: 30
