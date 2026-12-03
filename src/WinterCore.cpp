@@ -118,6 +118,11 @@ namespace {
   CFont::SetOrientation(ALIGN_LEFT);
   CFont::PrintString(x,y,value);
  }
+ void DrawUiText(float x,float y,const wchar_t* value,const CRGBA& color,float scale=.28f){
+  char converted[512]{};
+  if(WideCharToMultiByte(1251,0,value,-1,converted,sizeof(converted),nullptr,nullptr)>0)
+   DrawUiText(x,y,converted,color,scale);
+ }
  void SaveUiSettings(){
   g_config.enabled=g_enabled;
   if(g_snow)g_snow->SetConfig(g_config.snow);
@@ -363,22 +368,22 @@ namespace {
   DrawUiRect(px,py,pw,ph,CRGBA(7,13,22,238));
   DrawUiRect(px,py,pw,48.0f,CRGBA(20,39,62,250));
   DrawUiRect(px,py+46.0f,pw,2.0f,CRGBA(104,177,235,255));
-  DrawUiText(px+16.0f,py+12.0f,"WINTERCORE  |  SETTINGS",CRGBA(238,246,255,255),.34f);
-  DrawUiText(px+16.0f,py+31.0f,"F12: SHOW / HIDE     CLICK TO CHANGE     DRAG SLIDERS",CRGBA(143,190,228,255),.19f);
+  DrawUiText(px+16.0f,py+12.0f,L"\u0057\u0049\u004e\u0054\u0045\u0052\u0043\u004f\u0052\u0045\u0020\u0020\u007c\u0020\u0020\u041d\u0410\u0421\u0422\u0420\u041e\u0419\u041a\u0418",CRGBA(238,246,255,255),.34f);
+  DrawUiText(px+16.0f,py+31.0f,L"\u0046\u0031\u0032\u003a\u0020\u041e\u0422\u041a\u0420\u042b\u0422\u042c\u0020\u002f\u0020\u0417\u0410\u041a\u0420\u042b\u0422\u042c\u0020\u0020\u0020\u0020\u041a\u041b\u0418\u041a\u003a\u0020\u0418\u0417\u041c\u0415\u041d\u0418\u0422\u042c\u0020\u0020\u0020\u0020\u041f\u041e\u041b\u0417\u0423\u041d\u041a\u0418\u003a\u0020\u041f\u0415\u0420\u0415\u0422\u0410\u0421\u041a\u0418\u0412\u0410\u0422\u042c",CRGBA(143,190,228,255),.19f);
 
-  auto drawRow=[&](float y,const char* label,const char* value,bool hot){
+  auto drawRow=[&](float y,const wchar_t* label,const wchar_t* value,bool hot){
    DrawUiRect(rowX,y,rowW,31.0f,hot?CRGBA(34,66,94,245):CRGBA(17,29,43,238));
    DrawUiText(rowX+10.0f,y+8.0f,label,CRGBA(222,232,244,255),.25f);
    DrawUiText(rowX+rowW-125.0f,y+8.0f,value,hot?CRGBA(151,213,255,255):CRGBA(176,207,232,255),.25f);
   };
   char value[64]{};
-  drawRow(row0,"Snow effect",g_enabled?"ON":"OFF",over(rowX,row0,rowW,31.0f));
-  const char*levels[]={"OFF","LIGHT","MEDIUM","HEAVY"};
-  drawRow(row1,"Snowfall intensity",levels[static_cast<int>(g_config.snowfall)],over(rowX,row1,rowW,31.0f));
-  drawRow(row2,"Ground snow build-up",g_config.snow.accumulationEnabled?"ON":"OFF",over(rowX,row2,rowW,31.0f));
+  drawRow(row0,L"\u042d\u0444\u0444\u0435\u043a\u0442\u0020\u043c\u043e\u0434\u0430",g_enabled?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,row0,rowW,31.0f));
+  const char*levels[]={const char*levels[]={"OFF","LIGHT","MEDIUM","HEAVY"};,"LIGHT","MEDIUM","HEAVY"};
+  drawRow(row1,L"\u0418\u043d\u0442\u0435\u043d\u0441\u0438\u0432\u043d\u043e\u0441\u0442\u044c\u0020\u0441\u043d\u0435\u0433\u043e\u043f\u0430\u0434\u0430",levels[static_cast<int>(g_config.snowfall)],over(rowX,row1,rowW,31.0f));
+  drawRow(row2,L"\u041d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u0438\u0435\u0020\u0441\u043d\u0435\u0433\u0430",g_config.snow.accumulationEnabled?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,row2,rowW,31.0f));
 
   DrawUiRect(rowX,depthY,rowW,42.0f,CRGBA(17,29,43,238));
-  DrawUiText(rowX+10.0f,depthY+5.0f,"Maximum snow layer",CRGBA(222,232,244,255),.24f);
+  DrawUiText(rowX+10.0f,depthY+5.0f,L"\u041c\u0430\u043a\u0441\u0438\u043c\u0430\u043b\u044c\u043d\u0430\u044f\u0020\u0442\u043e\u043b\u0449\u0438\u043d\u0430",CRGBA(222,232,244,255),.24f);
   std::snprintf(value,sizeof(value),"%.0f cm",g_config.snow.maxDepth*100.0f);
   DrawUiText(sliderX+sliderW+10.0f,depthY+5.0f,value,CRGBA(176,207,232,255),.23f);
   DrawUiRect(sliderX,depthY+26.0f,sliderW,6.0f,CRGBA(55,72,88,255));
@@ -387,7 +392,7 @@ namespace {
   DrawUiRect(sliderX+sliderW*depthT-4.0f,depthY+22.0f,8.0f,14.0f,CRGBA(225,241,255,255));
 
   DrawUiRect(rowX,rateY,rowW,42.0f,CRGBA(17,29,43,238));
-  DrawUiText(rowX+10.0f,rateY+5.0f,"Accumulation speed",CRGBA(222,232,244,255),.24f);
+  DrawUiText(rowX+10.0f,rateY+5.0f,L"\u0421\u043a\u043e\u0440\u043e\u0441\u0442\u044c\u0020\u043d\u0430\u043a\u043e\u043f\u043b\u0435\u043d\u0438\u044f",CRGBA(222,232,244,255),.24f);
   std::snprintf(value,sizeof(value),"%.1f cm/min",g_config.snow.accumulationPerSecond*6000.0f);
   DrawUiText(sliderX+sliderW+10.0f,rateY+5.0f,value,CRGBA(176,207,232,255),.23f);
   DrawUiRect(sliderX,rateY+26.0f,sliderW,6.0f,CRGBA(55,72,88,255));
@@ -395,11 +400,11 @@ namespace {
   DrawUiRect(sliderX,rateY+26.0f,sliderW*rateT,6.0f,CRGBA(107,185,246,255));
   DrawUiRect(sliderX+sliderW*rateT-4.0f,rateY+22.0f,8.0f,14.0f,CRGBA(225,241,255,255));
 
-  drawRow(tracksY,"Footprints and tire tracks",g_config.tracks?"ON":"OFF",over(rowX,tracksY,rowW,31.0f));
-  drawRow(blueY,"Blue winter color grade",g_config.blueWinter?"ON":"OFF",over(rowX,blueY,rowW,31.0f));
-  drawRow(clearY,"Clear footprints / tire tracks","RESET",over(rowX,clearY,rowW,31.0f));
+  drawRow(tracksY,L"\u0421\u043b\u0435\u0434\u044b\u0020\u0438\u0020\u043a\u043e\u043b\u0435\u044f",g_config.tracks?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,tracksY,rowW,31.0f));
+  drawRow(blueY,L"\u0425\u043e\u043b\u043e\u0434\u043d\u0430\u044f\u0020\u0446\u0432\u0435\u0442\u043e\u043a\u043e\u0440\u0440\u0435\u043a\u0446\u0438\u044f",g_config.blueWinter?L"ВКЛ":L"ВЫКЛ:"OFF",over(rowX,blueY,rowW,31.0f));
+  drawRow(clearY,L"\u041e\u0447\u0438\u0441\u0442\u0438\u0442\u044c\u0020\u0441\u043b\u0435\u0434\u044b",L"\u0421\u0411\u0420\u041e\u0421",over(rowX,clearY,rowW,31.0f));
   DrawUiRect(rowX,closeY,rowW,30.0f,over(rowX,closeY,rowW,30.0f)?CRGBA(49,102,148,255):CRGBA(26,53,78,255));
-  DrawUiText(rowX+rowW*.5f-42.0f,closeY+8.0f,"SAVE  &  CLOSE",CRGBA(245,249,255,255),.25f);
+  DrawUiText(rowX+rowW*.5f-42.0f,closeY+8.0f,L"\u0421\u041e\u0425\u0420\u0410\u041d\u0418\u0422\u042c\u0020\u0418\u0020\u0417\u0410\u041a\u0420\u042b\u0422\u042c",CRGBA(245,249,255,255),.25f);
   CFont::SetBackground(false,false);
  }
  void OnWorldDraw(){
