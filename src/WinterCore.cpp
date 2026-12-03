@@ -108,14 +108,14 @@ namespace {
   CFont::SetWrapx(520.0f);
   CFont::PrintString(x,y,"WINTERCORE  |  F11 - CLOSE");
   CFont::SetColor(CRGBA(130,190,255,255));
-  CFont::PrintString(x,y+24,"UP/DOWN: SELECT   ENTER: CHANGE");
+  CFont::PrintString(x,y+24,"UP/DOWN: SELECT   LEFT/RIGHT: ADJUST");
   CFont::SetColor(CRGBA(235,240,248,255));
   char line[128];
   std::snprintf(line,sizeof(line),"%s Snow effect: %s",g_menuSelected==0?">":" ",g_enabled?"ON":"OFF");CFont::PrintString(x,y+54,line);
   const char*levels[]={"Off","Light","Medium","Heavy"};
   std::snprintf(line,sizeof(line),"%s Snowfall: %s",g_menuSelected==1?">":" ",levels[static_cast<int>(g_config.snowfall)]);CFont::PrintString(x,y+78,line);
   std::snprintf(line,sizeof(line),"%s Blue Winter: %s",g_menuSelected==2?">":" ",g_config.blueWinter?"ON":"OFF");CFont::PrintString(x,y+102,line);
-  std::snprintf(line,sizeof(line),"%s Tracks simulation: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);
+  std::snprintf(line,sizeof(line),"%s Tracks simulation: %s",g_menuSelected==3?">":" ",g_config.tracks?"ON":"OFF");CFont::PrintString(x,y+126,line);\n  std::snprintf(line,sizeof(line),"%s Static snow height: %.2f m",g_menuSelected==4?">":" ",g_config.snow.maxDepth);CFont::PrintString(x,y+150,line);\n  CFont::SetColor(CRGBA(160,190,220,220));\n  CFont::PrintString(x,y+178,"Snow height is manual; weather does not add snow.");
   CFont::SetBackground(false,false);
  }
  void OnDraw(){
@@ -136,7 +136,7 @@ namespace {
     if(selected==0)g_enabled=!g_enabled;
     else if(selected==1)g_config.snowfall=static_cast<SnowfallLevel>((static_cast<int>(g_config.snowfall)+1)%4);
     else if(selected==2)g_config.blueWinter=!g_config.blueWinter;
-    else if(selected==3)g_config.tracks=!g_config.tracks;
+    else if(g_menuSelected==3)g_config.tracks=!g_config.tracks;
    }
   }else{
    g_upWasDown=g_downWasDown=g_enterWasDown=g_escWasDown=false;
@@ -185,4 +185,4 @@ BOOL APIENTRY DllMain(HMODULE hModule,DWORD reason,LPVOID){
  }
  return TRUE;
 }
-extern "C" __declspec(dllexport) const char* WinterCore_GetVersion(){return "WinterCore development build 0.3.0";}
+extern "C" __declspec(dllexport) const char* WinterCore_GetVersion(){return "WinterCore development build 0.4.2";}
