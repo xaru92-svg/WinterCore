@@ -63,7 +63,7 @@ bool SaveDefaultConfig(const std::string&path){
  std::ofstream o(path);if(!o)return false;
  o<<"[General]\nEnabled=1\nSnowDepth=0.14\nCellSize=0.50\nRecoveryPerSecond=0.00012\nAccumulationEnabled=1\nAccumulationPerSecond=0.00055\nMaxCells=60000\n\n"
   <<"[Tracks]\nPlayerRadius=0.24\nVehicleRadius=0.58\nPlayerCompression=0.035\nVehicleCompression=0.075\nTrackLifetimeSeconds=240\n\n"
-  <<"[Weather]\nSnowfall=1\nBlueWinter=1\n\n[Controls]\nToggleMenuKey=0x7B\n";
+  <<"[Weather]\nSnowfall=2\nBlueWinter=1\n\n[Controls]\nToggleMenuKey=0x7B\n";
  return bool(o);
 }
 
