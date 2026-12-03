@@ -368,3 +368,4 @@ namespace {
   }
  } g_winterCoreEvents;
 }
+} // namespace
