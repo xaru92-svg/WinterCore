@@ -7,9 +7,9 @@
 namespace wintercore {
 struct SurfaceVertex { Vec3 position; std::uint32_t color; };
 struct SurfaceMeshConfig {
- float cellSize=1.0f;
- float maxDistance=35.0f;
- float lift=0.018f;
+ float cellSize=0.85f;
+ float maxDistance=18.0f;
+ float lift=0.025f;
  std::uint32_t maxQuads=1800;
 };
 struct SurfaceMesh {
@@ -50,14 +50,14 @@ public:
      const float depth=field.DepthAt({px[k],py[k],z[k]});
      const float coverage=std::clamp(depth/maxDepth,0.0f,1.0f);
      // Compressed snow becomes thinner and more transparent, revealing the road beneath.
-     const float alphaBase=std::clamp(150.0f+fade*80.0f,0.0f,230.0f);
-     const std::uint8_t alpha=static_cast<std::uint8_t>(alphaBase*(0.28f+0.72f*coverage));
-     const std::uint8_t red=static_cast<std::uint8_t>(178.0f+54.0f*coverage);
-     const std::uint8_t green=static_cast<std::uint8_t>(196.0f+44.0f*coverage);
-     const std::uint8_t blue=static_cast<std::uint8_t>(220.0f+28.0f*coverage);
+     const float alphaBase=std::clamp(205.0f+fade*40.0f,0.0f,248.0f);
+     const std::uint8_t alpha=static_cast<std::uint8_t>(alphaBase*(0.88f+0.12f*coverage));
+     const std::uint8_t red=static_cast<std::uint8_t>(218.0f+28.0f*coverage);
+     const std::uint8_t green=static_cast<std::uint8_t>(230.0f+22.0f*coverage);
+     const std::uint8_t blue=static_cast<std::uint8_t>(240.0f+15.0f*coverage);
      const std::uint32_t color=(std::uint32_t(alpha)<<24)|(std::uint32_t(red)<<16)|
        (std::uint32_t(green)<<8)|std::uint32_t(blue);
-     out.vertices.push_back({{px[k],py[k],z[k]+cfg_.lift+depth*.04f},color});
+     out.vertices.push_back({{px[k],py[k],z[k]+cfg_.lift+depth*.65f},color});
     }
     const std::uint16_t quad[]={base,static_cast<std::uint16_t>(base+1),static_cast<std::uint16_t>(base+2),base,static_cast<std::uint16_t>(base+2),static_cast<std::uint16_t>(base+3)};
     out.indices.insert(out.indices.end(),quad,quad+6);
